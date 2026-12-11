@@ -1,0 +1,6 @@
+dist/
+coverage/
+android/
+src-tauri/
+docs/
+package-lock.json

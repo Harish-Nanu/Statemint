@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Statemint</string>
+    <string name="title_activity_main">Statemint</string>
+    <string name="package_name">io.github.harishnanu.expenses</string>
+    <string name="custom_url_scheme">io.github.harishnanu.expenses</string>
+</resources>

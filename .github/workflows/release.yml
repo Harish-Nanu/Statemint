@@ -1,0 +1,31 @@
+# Push a tag like v1.0.0 to build the apps and create a draft GitHub Release.
+# Signed Android builds are added in milestone M7.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package
+    uses: ./.github/workflows/package.yml
+
+  release:
+    name: Draft GitHub Release
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: artifacts/*

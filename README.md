@@ -4,11 +4,11 @@ A personal expense tracker for **Windows and Android** that imports bank
 statements in bulk and syncs through **your own Google Drive**. There is no
 third-party server.
 
-| | |
-|---|---|
-| Display name | Statemint |
+|                    |                                                                           |
+| ------------------ | ------------------------------------------------------------------------- |
+| Display name       | Statemint                                                                 |
 | Android package ID | `io.github.harishnanu.expenses` (permanent once published on Google Play) |
-| Status | Early development |
+| Status             | Early development                                                         |
 
 ## Features (planned)
 
@@ -31,6 +31,23 @@ third-party server.
   Android app with [Capacitor](https://capacitorjs.com)
 - Vitest for tests; GitHub Actions builds the Windows installer and the
   Android APK
+
+## Development
+
+Requires Node 24 (`nvm use` reads `.nvmrc`).
+
+```sh
+npm install
+npm run dev        # http://localhost:5173, also reachable from a phone on the same Wi-Fi
+npm run lint       # ESLint + Prettier
+npm test           # Vitest
+npm run build      # type-check and production build into dist/
+```
+
+GitHub Actions builds the Windows installers (MSI and setup `.exe`) and the
+Android APK on every push to `main` and `develop`. Download them from the run's
+**Artifacts**. Pushing a `v*` tag creates a draft GitHub Release with the same
+files.
 
 ## Privacy
 
