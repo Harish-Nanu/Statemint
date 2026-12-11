@@ -39,6 +39,11 @@ export function App() {
   const tab: Tab =
     first === 'accounts' || first === 'budgets' || first === 'settings' ? first : 'home';
 
+  // On phones a form takes the whole screen, so the tab bar is hidden.
+  const editing =
+    (tab === 'accounts' && !!second) || (tab === 'settings' && second === 'categories' && !!third);
+  const hideNav = !wide && editing;
+
   let content: ComponentChild;
   if (tab === 'accounts') {
     content = (
@@ -81,8 +86,8 @@ export function App() {
   }
 
   return (
-    <div class={wide ? 'shell shell--wide' : 'shell'}>
-      <Nav active={tab} wide={wide} />
+    <div class={wide ? 'shell shell--wide' : hideNav ? 'shell shell--form' : 'shell'}>
+      {!hideNav && <Nav active={tab} wide={wide} />}
       <main class="shell__main">{content}</main>
     </div>
   );

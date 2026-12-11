@@ -56,6 +56,9 @@ a {
   padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
 }
 
+.shell--form .shell__main {
+  padding-bottom: env(safe-area-inset-bottom);
+}
 .shell--wide {
   display: flex;
 }
