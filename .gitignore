@@ -46,3 +46,6 @@ backup-*.json
 .DS_Store
 Thumbs.db
 *.log
+
+# Local planning docs (kept out of git)
+docs/
