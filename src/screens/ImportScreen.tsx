@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { listAccounts } from '../db/accounts';
 import { listCategories } from '../db/categories';
 import { db } from '../db/database';
+import { getSettings } from '../db/settings';
 import {
   NEW_CATEGORY_LOOK,
   previewImport,
@@ -129,11 +130,12 @@ export function ImportScreen() {
     setError(null);
     try {
       const read = readMyMoneyCsv(await file.text());
-      const [accounts, categories] = await Promise.all([
+      const [accounts, categories, settings] = await Promise.all([
         listAccounts(db, { includeArchived: true }),
         listCategories(db, { includeArchived: true }),
+        getSettings(db),
       ]);
-      const summary = summarizeFile(read.rows, accounts, categories);
+      const summary = summarizeFile(read.rows, accounts, categories, settings.importMemory);
       setLoaded({ fileName: file.name, size: file.size, read, summary, accounts, categories });
       setChoices(defaultChoices(summary));
     } catch (e) {
@@ -226,8 +228,9 @@ export function ImportScreen() {
   const { summary, read } = loaded;
 
   if (step === 2) {
-    const newAccounts = summary.accounts.filter((a) => !a.found).length;
-    const newCategories = summary.categories.filter((c) => !c.found).length;
+    // Names matched in an earlier import count as found (plan M5-17).
+    const newAccounts = summary.accounts.filter((a) => !a.found && !a.remembered).length;
+    const newCategories = summary.categories.filter((c) => !c.found && !c.remembered).length;
     return (
       <div class="form">
         <StepHeader step={2} onBack={back} action={{ label: 'Next', run: () => setStep(3) }} />
@@ -392,6 +395,8 @@ function AccountsStep({
                     <span class="badge">New</span>
                   ) : picked && picked.id === a.found?.id ? (
                     <Found />
+                  ) : picked && picked.id === a.remembered?.id ? (
+                    <Found label="As last import" />
                   ) : null}
                 </div>
                 <button type="button" class="pick-box" onClick={() => setOpen(a)}>
@@ -425,7 +430,9 @@ function AccountsStep({
         <AccountChoiceSheet
           fileAccount={open}
           choice={choices.accounts.get(open.key)}
-          accounts={loaded.accounts.filter((a) => !a.archived || a.id === open.found?.id)}
+          accounts={loaded.accounts.filter(
+            (a) => !a.archived || a.id === open.found?.id || a.id === open.remembered?.id,
+          )}
           onPick={(choice) => {
             onChoose(open.key, choice);
             setOpen(null);
@@ -517,41 +524,50 @@ function CategoriesStep({
 }) {
   const [open, setOpen] = useState<FileCategory | null>(null);
   const byId = new Map(loaded.categories.map((c) => [c.id, c]));
+  // A found name goes in the choice lists too when an earlier import matched it elsewhere.
+  const needsChoice = (c: FileCategory) =>
+    !c.found || (c.remembered !== null && c.remembered.id !== c.found.id);
   const notFound = (kind: CategoryKind) =>
-    loaded.summary.categories.filter((c) => c.kind === kind && !c.found);
-  const found = loaded.summary.categories.filter((c) => c.found);
+    loaded.summary.categories.filter((c) => c.kind === kind && needsChoice(c));
+  const found = loaded.summary.categories.filter((c) => !needsChoice(c));
 
   const row = (c: FileCategory) => {
     const choice = choices.categories.get(c.key);
     const isNew = !choice || choice.kind === 'new';
-    const usesSuggestion = choice?.kind === 'existing' && choice.id === c.suggestion?.id;
-    const other = choice?.kind === 'existing' && !usesSuggestion ? byId.get(choice.id) : undefined;
+    // The same name, else the closest one: the first pill.
+    const closest = c.found ?? c.suggestion;
+    const usesClosest = choice?.kind === 'existing' && choice.id === closest?.id;
+    const other = choice?.kind === 'existing' && !usesClosest ? byId.get(choice.id) : undefined;
+    const asLast = choice?.kind === 'existing' && choice.id === c.remembered?.id;
     return (
       <div key={c.key} class="match">
         <span class="match__name match__name--inline">
           {c.name} <span class="spent-note">· {c.records}</span>
+          {asLast && <span class="caption"> · as last import</span>}
         </span>
         <div class="pills">
-          {c.suggestion && (
+          {closest && (
             <button
               type="button"
-              class={`pill${usesSuggestion ? ' pill--on' : ''}`}
-              aria-pressed={usesSuggestion}
-              onClick={() => onChoose(c.key, { kind: 'existing', id: c.suggestion?.id ?? '' })}
+              class={`pill${usesClosest ? ' pill--on' : ''}`}
+              aria-pressed={usesClosest}
+              onClick={() => onChoose(c.key, { kind: 'existing', id: closest.id })}
             >
-              <Icon name={c.suggestion.icon} size={16} />
-              Use {c.suggestion.name}
+              <Icon name={closest.icon} size={16} />
+              Use {closest.name}
             </button>
           )}
-          <button
-            type="button"
-            class={`pill${isNew ? ' pill--on' : ''}`}
-            aria-pressed={isNew}
-            onClick={() => onChoose(c.key, { kind: 'new' })}
-          >
-            <Icon name="plus" size={14} strokeWidth={2.2} />
-            Create “{c.name}”
-          </button>
+          {!c.found && (
+            <button
+              type="button"
+              class={`pill${isNew ? ' pill--on' : ''}`}
+              aria-pressed={isNew}
+              onClick={() => onChoose(c.key, { kind: 'new' })}
+            >
+              <Icon name="plus" size={14} strokeWidth={2.2} />
+              Create “{c.name}”
+            </button>
+          )}
           <button
             type="button"
             class={`pill${other ? ' pill--on' : ''}`}

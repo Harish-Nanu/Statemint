@@ -9,12 +9,28 @@ import { nowUtc } from '../domain/time';
 import type { StatemintDB } from './database';
 import { invalid } from './errors';
 
-/** Values used until the user changes a setting (plan M3-21, M3-12, M4-13). */
+/** Values used until the user changes a setting (plan M3-21, M3-12, M4-13, M5-17). */
 export const DEFAULT_SETTINGS: Readonly<SettingsValues> = {
   addAnotherKeeps: ['date', 'time'],
   lastAccountId: null,
   budgetRollover: false,
+  importMemory: { accounts: {}, categories: {} },
 };
+
+function isIdMap(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((v) => typeof v === 'string')
+  );
+}
+
+function isImportMemory(value: unknown): value is SettingsValues['importMemory'] {
+  if (typeof value !== 'object' || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return isIdMap(v.accounts) && isIdMap(v.categories);
+}
 
 function isKeepList(value: unknown): value is KeepableField[] {
   return (
@@ -28,6 +44,7 @@ export async function getSettings(db: StatemintDB): Promise<SettingsValues> {
   const settings: SettingsValues = {
     ...DEFAULT_SETTINGS,
     addAnotherKeeps: [...DEFAULT_SETTINGS.addAnotherKeeps],
+    importMemory: { accounts: {}, categories: {} },
   };
   for (const row of rows) {
     if (row.key === 'addAnotherKeeps' && isKeepList(row.value)) {
@@ -40,6 +57,11 @@ export async function getSettings(db: StatemintDB): Promise<SettingsValues> {
       settings.lastAccountId = row.value;
     } else if (row.key === 'budgetRollover' && typeof row.value === 'boolean') {
       settings.budgetRollover = row.value;
+    } else if (row.key === 'importMemory' && isImportMemory(row.value)) {
+      settings.importMemory = {
+        accounts: { ...row.value.accounts },
+        categories: { ...row.value.categories },
+      };
     }
   }
   return settings;
@@ -53,6 +75,7 @@ export async function setSetting<K extends SettingKey>(
   if (key === 'addAnotherKeeps' && !isKeepList(value)) {
     throw invalid('Unknown field to keep');
   }
+  if (key === 'importMemory' && !isImportMemory(value)) throw invalid('Not an import memory');
   const row: SettingRow<K> = { key, value, updatedAt: nowUtc() };
   await db.settings.put(row as SettingRow);
 }

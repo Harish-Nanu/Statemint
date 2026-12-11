@@ -96,6 +96,15 @@ export interface Budget {
 export const KEEPABLE_FIELDS = ['date', 'time', 'type', 'category', 'amount'] as const;
 export type KeepableField = (typeof KEEPABLE_FIELDS)[number];
 
+/**
+ * Choices kept from past imports (plan M5-17): a name in a file, as importMatch keys
+ * it, -> the id of the account or category it was matched to.
+ */
+export interface ImportMemory {
+  accounts: Record<string, string>;
+  categories: Record<string, string>;
+}
+
 /** App settings, stored one row per key in the `settings` table (plan M3-26). */
 export interface SettingsValues {
   addAnotherKeeps: KeepableField[];
@@ -103,6 +112,7 @@ export interface SettingsValues {
   lastAccountId: string | null;
   /** Budget roll over on or off (plan M4-2, M4-13). */
   budgetRollover: boolean;
+  importMemory: ImportMemory;
 }
 
 export type SettingKey = keyof SettingsValues;

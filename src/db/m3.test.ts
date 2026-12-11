@@ -96,6 +96,7 @@ describe('settings (plan M3-26)', () => {
       addAnotherKeeps: ['date', 'type', 'amount'],
       lastAccountId: 'acc-1',
       budgetRollover: true,
+      importMemory: { accounts: {}, categories: {} },
     });
     const row = await db.settings.get('lastAccountId');
     expect(row?.updatedAt).toMatch(/Z$/);

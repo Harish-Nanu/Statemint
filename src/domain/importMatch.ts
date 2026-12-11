@@ -5,6 +5,7 @@ import type {
   AccountType,
   Category,
   CategoryKind,
+  ImportMemory,
   MoneyRecord,
   Paise,
   RecordType,
@@ -96,6 +97,8 @@ export interface FileAccount {
   name: string;
   records: number;
   found: Account | null;
+  /** The account this name was matched to in an earlier import, if it still exists. */
+  remembered: Account | null;
 }
 
 /** A category name in the file (per type), with how it would be matched. */
@@ -106,6 +109,8 @@ export interface FileCategory {
   records: number;
   found: Category | null;
   suggestion: Category | null;
+  /** The category this name was matched to in an earlier import, if it still exists. */
+  remembered: Category | null;
 }
 
 export interface FileSummary {
@@ -116,12 +121,26 @@ export interface FileSummary {
   last: UtcIso | null;
 }
 
-/** What the file holds, and which names are already in Statemint. */
+const NO_MEMORY: ImportMemory = { accounts: {}, categories: {} };
+
+/** What the file holds, and which names are already in Statemint or were matched before. */
 export function summarizeFile(
   rows: readonly ImportRow[],
   accounts: readonly Account[],
   categories: readonly Category[],
+  memory: ImportMemory = NO_MEMORY,
 ): FileSummary {
+  const accountById = new Map(accounts.map((a) => [a.id, a]));
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
+  const rememberedAccount = (key: string) => {
+    const id = memory.accounts[key];
+    return (id && accountById.get(id)) || null;
+  };
+  const rememberedCategory = (kind: CategoryKind, key: string) => {
+    const id = memory.categories[key];
+    const category = id ? categoryById.get(id) : undefined;
+    return category && category.kind === kind ? category : null;
+  };
   const fileAccounts = new Map<string, FileAccount>();
   const fileCategories = new Map<string, FileCategory>();
   const counts: FileSummary['counts'] = {
@@ -139,6 +158,7 @@ export function summarizeFile(
       name,
       records: 0,
       found: findAccount(accounts, name),
+      remembered: rememberedAccount(key),
     };
     entry.records++;
     fileAccounts.set(key, entry);
@@ -162,6 +182,7 @@ export function summarizeFile(
         records: 0,
         found,
         suggestion: found ? null : suggestCategory(categories, row.type, row.category),
+        remembered: rememberedCategory(row.type, key),
       };
       entry.records++;
       fileCategories.set(key, entry);
@@ -190,23 +211,51 @@ export interface ImportChoices {
   categories: Map<string, CategoryChoice>;
 }
 
-/** Found names use what was found; a suggestion starts selected; otherwise Create new. */
+/**
+ * The choices each name starts on: what it was matched to last time (plan M5-17), else
+ * the same name, else the suggestion, else Create new.
+ */
 export function defaultChoices(summary: FileSummary): ImportChoices {
   return {
     accounts: new Map(
-      summary.accounts.map((a): [string, AccountChoice] => [
-        a.key,
-        a.found
-          ? { kind: 'existing', id: a.found.id }
-          : { kind: 'new', type: guessAccountType(a.name) },
-      ]),
+      summary.accounts.map((a): [string, AccountChoice] => {
+        const pick = a.remembered ?? a.found;
+        return [
+          a.key,
+          pick
+            ? { kind: 'existing', id: pick.id }
+            : { kind: 'new', type: guessAccountType(a.name) },
+        ];
+      }),
     ),
     categories: new Map(
       summary.categories.map((c): [string, CategoryChoice] => {
-        const pick = c.found ?? c.suggestion;
+        const pick = c.remembered ?? c.found ?? c.suggestion;
         return [c.key, pick ? { kind: 'existing', id: pick.id } : { kind: 'new' }];
       }),
     ),
+  };
+}
+
+/**
+ * Memory after an import is saved: names matched to an existing item remember it;
+ * names created new forget any old match, since the same name is found next time.
+ */
+export function rememberChoices(memory: ImportMemory, choices: ImportChoices): ImportMemory {
+  const update = (
+    old: Record<string, string>,
+    picked: Map<string, AccountChoice | CategoryChoice>,
+  ): Record<string, string> => {
+    const next = new Map(Object.entries(old));
+    for (const [key, choice] of picked) {
+      if (choice.kind === 'existing') next.set(key, choice.id);
+      else next.delete(key);
+    }
+    return Object.fromEntries(next);
+  };
+  return {
+    accounts: update(memory.accounts, choices.accounts),
+    categories: update(memory.categories, choices.categories),
   };
 }
 

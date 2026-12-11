@@ -1,6 +1,7 @@
 import {
   NEW_REF,
   dropDuplicates,
+  rememberChoices,
   resolveRows,
   totalEffect,
   type FileSummary,
@@ -21,6 +22,7 @@ import { DEFAULT_ACCOUNT_ICON } from '../ui/icons';
 import type { StatemintDB } from './database';
 import { invalid, notFound } from './errors';
 import { newId } from './ids';
+import { getSettings, setSetting } from './settings';
 
 /** Icon and color of a category the import creates (Other icon, slate). */
 export const NEW_CATEGORY_LOOK = { icon: 'dots', color: '#475569' } as const;
@@ -140,7 +142,8 @@ export interface ImportResult {
 
 /**
  * Saves the import in one transaction (plan M5-2): new accounts (opening balance 0,
- * plan M5-4), new categories, the records and the balance changes. All or nothing.
+ * plan M5-4), new categories, the records, the balance changes and the choices to
+ * start on next time (plan M5-17). All or nothing.
  */
 export async function runImport(
   db: StatemintDB,
@@ -148,7 +151,7 @@ export async function runImport(
   summary: FileSummary,
   choices: ImportChoices,
 ): Promise<ImportResult> {
-  return db.transaction('rw', db.records, db.accounts, db.categories, async () => {
+  return db.transaction('rw', [db.records, db.accounts, db.categories, db.settings], async () => {
     // Chosen existing items must still be there and of the right type.
     for (const choice of choices.accounts.values()) {
       if (choice.kind === 'existing' && !(await db.accounts.get(choice.id))) {
@@ -232,6 +235,10 @@ export async function runImport(
       if (delta !== 0)
         await db.accounts.update(id, { balance: account.balance + delta, updatedAt });
     }
+
+    // Next time, the same names start on today's choices (plan M5-17).
+    const { importMemory } = await getSettings(db);
+    await setSetting(db, 'importMemory', rememberChoices(importMemory, choices));
 
     return {
       added: records.length,

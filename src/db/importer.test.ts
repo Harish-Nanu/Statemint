@@ -5,6 +5,7 @@ import { testDb } from '../test/db';
 import { createAccount } from './accounts';
 import type { StatemintDB } from './database';
 import { previewImport, runImport } from './importer';
+import { getSettings, setSetting } from './settings';
 
 let db: StatemintDB;
 beforeEach(() => {
@@ -26,7 +27,8 @@ async function load(text = FILE) {
   const { rows, problems } = readMyMoneyCsv(text);
   const accounts = await db.accounts.toArray();
   const categories = (await db.categories.toArray()).sort((a, b) => a.order - b.order);
-  const summary = summarizeFile(rows, accounts, categories);
+  const { importMemory } = await getSettings(db);
+  const summary = summarizeFile(rows, accounts, categories, importMemory);
   return { rows, problems, summary, choices: defaultChoices(summary) };
 }
 
@@ -143,4 +145,54 @@ it('blocks "->" in account names (plan M5-11)', async () => {
       color: '#0F766E',
     }),
   ).rejects.toThrow('->');
+});
+
+describe('import memory (plan M5-17)', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  it('starts the next import on the choices saved last time', async () => {
+    const first = await load();
+    const health = (await db.categories.toArray()).find(
+      (c) => c.name === 'Health' && c.kind === 'expense',
+    );
+    const gifts = (await db.categories.toArray()).find((c) => c.name === 'Gifts & donations');
+    // Food -> Gifts & donations instead of the suggestion; Grants created new.
+    first.choices.categories.set('expense|food', { kind: 'existing', id: gifts?.id ?? '' });
+    await runImport(db, first.rows, first.summary, first.choices);
+    expect((await getSettings(db)).importMemory.categories).toEqual({
+      'expense|food': gifts?.id,
+      'expense|health': health?.id,
+    });
+
+    const again = await load();
+    expect(again.summary.categories.find((c) => c.key === 'expense|food')?.remembered?.id).toBe(
+      gifts?.id,
+    );
+    expect(again.choices.categories.get('expense|food')).toEqual({
+      kind: 'existing',
+      id: gifts?.id,
+    });
+    const preview = await previewImport(db, again.rows, again.summary, again.choices);
+    expect([preview.drafts.length, preview.duplicates]).toEqual([0, 4]);
+  });
+
+  it('forgets a match when the name is created new, and ignores deleted items', async () => {
+    await setSetting(db, 'importMemory', {
+      accounts: { 'hsbc live+ card': 'gone' },
+      categories: { 'income|grants': 'gone-too' },
+    });
+    const first = await load();
+    expect(first.summary.accounts.find((a) => a.key === 'hsbc live+ card')?.remembered).toBeNull();
+    expect(first.choices.categories.get('income|grants')).toEqual({ kind: 'new' });
+    await runImport(db, first.rows, first.summary, first.choices);
+    const memory = (await getSettings(db)).importMemory;
+    expect(memory.accounts['hsbc live+ card']).toBeUndefined();
+    expect(memory.categories['income|grants']).toBeUndefined();
+  });
+
+  it('refuses a badly shaped memory', async () => {
+    await expect(setSetting(db, 'importMemory', { accounts: [] } as never)).rejects.toThrow();
+  });
 });
