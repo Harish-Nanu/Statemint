@@ -104,3 +104,27 @@ export async function deleteCategory(db: StatemintDB, id: string): Promise<void>
     await db.categories.delete(id);
   });
 }
+
+/** How many records and budgets use a category. */
+export async function categoryUsage(
+  db: StatemintDB,
+  id: string,
+): Promise<{ records: number; budgets: number }> {
+  const [records, budgets] = await Promise.all([
+    db.records.where('categoryId').equals(id).count(),
+    db.budgets.where('categoryId').equals(id).count(),
+  ]);
+  return { records, budgets };
+}
+
+/** Saves the user's order: each id gets its position in `ids` as its order. */
+export async function reorderCategories(db: StatemintDB, ids: readonly string[]): Promise<void> {
+  const updatedAt = nowUtc();
+  await db.transaction('rw', db.categories, async () => {
+    for (const [order, id] of ids.entries()) {
+      const category = await db.categories.get(id);
+      if (category && category.order !== order)
+        await db.categories.update(id, { order, updatedAt });
+    }
+  });
+}

@@ -126,3 +126,22 @@ export async function recalculateBalance(db: StatemintDB, id: string): Promise<P
     return balance;
   });
 }
+
+export async function countAccountRecords(db: StatemintDB, id: string): Promise<number> {
+  const [from, to] = await Promise.all([
+    db.records.where('accountId').equals(id).count(),
+    db.records.where('toAccountId').equals(id).count(),
+  ]);
+  return from + to;
+}
+
+/** Saves the user's order: each id gets its position in `ids` as its order. */
+export async function reorderAccounts(db: StatemintDB, ids: readonly string[]): Promise<void> {
+  const updatedAt = nowUtc();
+  await db.transaction('rw', db.accounts, async () => {
+    for (const [order, id] of ids.entries()) {
+      const account = await db.accounts.get(id);
+      if (account && account.order !== order) await db.accounts.update(id, { order, updatedAt });
+    }
+  });
+}

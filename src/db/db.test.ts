@@ -22,8 +22,10 @@ import { testDb } from '../test/db';
 import { utcRangeOfMonth } from '../domain/time';
 
 let db: StatemintDB;
-beforeEach(() => {
+beforeEach(async () => {
   db = testDb();
+  // These tests start from an empty database, without the default categories.
+  await db.categories.clear();
 });
 afterEach(async () => {
   await db.delete();

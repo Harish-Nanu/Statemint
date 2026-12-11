@@ -1,4 +1,8 @@
 import { render } from 'preact';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/newsreader/opsz.css';
+import '@fontsource-variable/newsreader/opsz-italic.css';
+import '@fontsource-variable/jetbrains-mono';
 import { App } from './App';
 import './styles.css';
 
