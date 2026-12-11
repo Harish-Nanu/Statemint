@@ -35,13 +35,3 @@ export function FormHeader({
 export function EmptyPane({ text }: { text: string }) {
   return <p class="empty-pane">{text}</p>;
 }
-
-/** Stand-in for screens that later milestones build. */
-export function Placeholder({ title, text }: { title: string; text: string }) {
-  return (
-    <div class="page">
-      <TitleRow title={title} />
-      <p class="note-italic placeholder-note">{text}</p>
-    </div>
-  );
-}

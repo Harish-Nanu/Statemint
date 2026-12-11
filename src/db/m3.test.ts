@@ -85,14 +85,17 @@ describe('settings (plan M3-26)', () => {
   it('starts with the defaults', async () => {
     expect(await getSettings(db)).toEqual(DEFAULT_SETTINGS);
     expect(DEFAULT_SETTINGS.addAnotherKeeps).toEqual(['date', 'time']);
+    expect(DEFAULT_SETTINGS.budgetRollover).toBe(false);
   });
 
   it('saves and reads each setting, in a fixed order', async () => {
     await setSetting(db, 'addAnotherKeeps', ['amount', 'date', 'type']);
     await setSetting(db, 'lastAccountId', 'acc-1');
+    await setSetting(db, 'budgetRollover', true);
     expect(await getSettings(db)).toEqual({
       addAnotherKeeps: ['date', 'type', 'amount'],
       lastAccountId: 'acc-1',
+      budgetRollover: true,
     });
     const row = await db.settings.get('lastAccountId');
     expect(row?.updatedAt).toMatch(/Z$/);

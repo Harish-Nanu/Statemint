@@ -23,6 +23,7 @@ import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { Segmented } from '../ui/Pickers';
 import { Sheet } from '../ui/Sheet';
+import { BudgetLine } from './BudgetLine';
 import { CalculatorSheet } from './Calculator';
 import { CategoryForm } from './CategoryForm';
 import { FormHeader } from './common';
@@ -325,6 +326,9 @@ export function RecordForm(props: RecordFormProps) {
     set({ type, categoryId: current && current.kind === type ? current.id : null });
   };
   const parsedAmount = parseMoney(draft.amount);
+  const pickedCategory = categories.find((c) => c.id === draft.categoryId);
+  // Budgets follow the record's local month (plan M4-6).
+  const budgetMonthKey = /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date.slice(0, 7) : null;
   const isTransfer = draft.type === 'transfer';
   const signText = draft.type === 'expense' ? '-₹' : draft.type === 'income' ? '+₹' : '₹';
   const tone = draft.type === 'expense' ? 'neg' : draft.type === 'income' ? 'pos' : 'transfer';
@@ -489,6 +493,15 @@ export function RecordForm(props: RecordFormProps) {
                 onMore={() => setPicker('more')}
                 onNew={() => setPicker('newCategory')}
               />
+              {draft.type === 'expense' && pickedCategory && budgetMonthKey && (
+                <BudgetLine
+                  key={`${pickedCategory.id}-${budgetMonthKey}`}
+                  category={pickedCategory}
+                  month={budgetMonthKey}
+                  amount={parsedAmount}
+                  original={record}
+                />
+              )}
               <div class="field">
                 <span class="field__label">Account</span>
                 <AccountRowButton

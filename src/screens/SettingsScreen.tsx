@@ -1,5 +1,5 @@
 import { db } from '../db/database';
-import { getSettings } from '../db/settings';
+import { getSettings, setSetting } from '../db/settings';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
 import { TitleRow } from './common';
@@ -47,10 +47,11 @@ export function SettingsScreen() {
     return {
       expense: active.filter((c) => c.kind === 'expense').length,
       income: active.filter((c) => c.kind === 'income').length,
-      keeps: (await getSettings(db)).addAnotherKeeps,
+      settings: await getSettings(db),
     };
   }, []);
-  const keeps = counts?.keeps ?? [];
+  const keeps = counts?.settings.addAnotherKeeps ?? [];
+  const rollover = counts?.settings.budgetRollover ?? false;
   return (
     <div class="page">
       <TitleRow title="Settings" />
@@ -69,6 +70,27 @@ export function SettingsScreen() {
       />
       <Row icon="upload" label="Import records (CSV)" soon />
       <Row icon="download" label="Export records (CSV)" soon />
+      <h2 class="section-head eyebrow">Budgets</h2>
+      <div class="row row--tall">
+        <Icon name="target" />
+        <label class="row__text" for="budget-rollover">
+          <span class="row__name">Budget roll over</span>
+          <span class="caption">
+            What is left of a budget, or overspent, moves into the next month
+          </span>
+        </label>
+        <button
+          id="budget-rollover"
+          type="button"
+          role="switch"
+          class="switch"
+          aria-checked={rollover}
+          disabled={!counts}
+          onClick={() => void setSetting(db, 'budgetRollover', !rollover)}
+        >
+          <span class="switch__knob" />
+        </button>
+      </div>
       <h2 class="section-head eyebrow">Preferences</h2>
       <Row icon="moon" label="Theme" soon />
       <Row icon="rupee" label="Currency" value="₹ INR" locked />

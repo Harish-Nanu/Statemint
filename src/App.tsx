@@ -8,12 +8,14 @@ import { AccountForm } from './screens/AccountForm';
 import { AccountLedger } from './screens/AccountLedger';
 import { AccountsScreen } from './screens/AccountsScreen';
 import { AddAnotherScreen } from './screens/AddAnotherScreen';
+import { BudgetsScreen } from './screens/BudgetsScreen';
 import { CategoriesScreen } from './screens/CategoriesScreen';
+import { CategoryBudget } from './screens/CategoryBudget';
 import { CategoryForm } from './screens/CategoryForm';
 import { HomeScreen } from './screens/HomeScreen';
 import { RecordForm } from './screens/RecordForm';
 import { SettingsScreen } from './screens/SettingsScreen';
-import { EmptyPane, Placeholder } from './screens/common';
+import { EmptyPane } from './screens/common';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -43,13 +45,14 @@ function TwoPane({
  *   /home, /home/new, /home/new/YYYY-MM-DD, /home/r/:record
  *   /accounts, /accounts/new, /accounts/:id, /accounts/:id/edit,
  *   /accounts/:id/new, /accounts/:id/r/:record
+ *   /budgets, /budgets/c/:category, /budgets/c/:category/r/:record
  *   /settings, /settings/categories[/:id], /settings/add-another
  */
 export function App() {
   const wide = useMediaQuery(WIDE_QUERY);
   const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense');
   const path = route.value;
-  const [first = 'home', second, third, fourth] = routeParts(path);
+  const [first = 'home', second, third, fourth, fifth] = routeParts(path);
   const tab: Tab =
     first === 'accounts' || first === 'budgets' || first === 'settings' ? first : 'home';
 
@@ -122,10 +125,20 @@ export function App() {
   } else if (tab === 'settings') {
     content = <SettingsScreen />;
   } else {
+    let editor: ComponentChild | null = null;
+    const categoryId = second === 'c' ? third : undefined;
+    if (categoryId && fourth === 'r' && fifth) {
+      editor = <RecordForm key={path} recordId={fifth} backTo={`/budgets/c/${categoryId}`} />;
+      isForm = true;
+    } else if (categoryId) {
+      editor = <CategoryBudget key={categoryId} id={categoryId} wide={wide} />;
+    }
     content = (
-      <Placeholder
-        title="Budgets"
-        text="Monthly budgets per category arrive in a later update (M4)."
+      <TwoPane
+        wide={wide}
+        list={<BudgetsScreen selectedId={categoryId} />}
+        editor={editor}
+        empty="Select a category to see its budget and records."
       />
     );
   }

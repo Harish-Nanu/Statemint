@@ -9,10 +9,11 @@ import { nowUtc } from '../domain/time';
 import type { StatemintDB } from './database';
 import { invalid } from './errors';
 
-/** Values used until the user changes a setting (plan M3-21, M3-12). */
+/** Values used until the user changes a setting (plan M3-21, M3-12, M4-13). */
 export const DEFAULT_SETTINGS: Readonly<SettingsValues> = {
   addAnotherKeeps: ['date', 'time'],
   lastAccountId: null,
+  budgetRollover: false,
 };
 
 function isKeepList(value: unknown): value is KeepableField[] {
@@ -37,6 +38,8 @@ export async function getSettings(db: StatemintDB): Promise<SettingsValues> {
       (typeof row.value === 'string' || row.value === null)
     ) {
       settings.lastAccountId = row.value;
+    } else if (row.key === 'budgetRollover' && typeof row.value === 'boolean') {
+      settings.budgetRollover = row.value;
     }
   }
   return settings;

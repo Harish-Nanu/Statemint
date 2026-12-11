@@ -101,7 +101,7 @@ describe('usage counts for the delete rules', () => {
       categoryId: food.id,
       dateTime: at,
     });
-    await setBudget(db, '2026-12', food.id, 500000);
+    await setBudget(db, { categoryId: food.id, month: '2026-12', limit: 500000, scope: 'later' });
     expect(await categoryUsage(db, food.id)).toEqual({ records: 1, budgets: 1 });
   });
 });

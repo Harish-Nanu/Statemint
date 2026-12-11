@@ -78,12 +78,16 @@ export interface TransferRecord extends RecordBase {
 /** An expense, income or transfer entry. */
 export type MoneyRecord = CategorizedRecord | TransferRecord;
 
+/**
+ * A budget repeats until changed (plan M4-1, M4-21): `month` is the first month
+ * this limit applies to; each month uses the latest row at or before it.
+ */
 export interface Budget {
   id: string;
   month: MonthKey;
   /** Always an expense category. */
   categoryId: string;
-  /** Positive limit for the month. */
+  /** Limit from this month on; 0 = no budget from this month on. */
   limit: Paise;
   updatedAt: UtcIso;
 }
@@ -97,6 +101,8 @@ export interface SettingsValues {
   addAnotherKeeps: KeepableField[];
   /** Account picked for the last record saved; the next new record starts with it. */
   lastAccountId: string | null;
+  /** Budget roll over on or off (plan M4-2, M4-13). */
+  budgetRollover: boolean;
 }
 
 export type SettingKey = keyof SettingsValues;

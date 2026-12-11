@@ -16,7 +16,14 @@ import {
   updateCategory,
 } from './categories';
 import { addRecord, deleteRecord, listRecordsBetween, updateRecord } from './records';
-import { copyBudgetsFromPreviousMonth, listBudgets, setBudget } from './budgets';
+import {
+  expenseSpending,
+  getCategoryBudget,
+  listBudgetRows,
+  removeBudget,
+  setBudget,
+} from './budgets';
+import { setSetting } from './settings';
 import { RuleError } from './errors';
 import { testDb } from '../test/db';
 import { utcRangeOfMonth } from '../domain/time';
@@ -308,14 +315,14 @@ describe('categories', () => {
 
   it('deletes an unused category together with its budgets', async () => {
     const { food } = await setup();
-    await setBudget(db, '2026-12', food.id, 500000);
+    await setBudget(db, { categoryId: food.id, month: '2026-12', limit: 500000, scope: 'later' });
     await deleteCategory(db, food.id);
     expect(await db.budgets.count()).toBe(0);
   });
 
   it('does not change the kind of a category that is in use', async () => {
     const { food } = await setup();
-    await setBudget(db, '2026-12', food.id, 500000);
+    await setBudget(db, { categoryId: food.id, month: '2026-12', limit: 500000, scope: 'later' });
     await expectRuleError(updateCategory(db, food.id, { kind: 'income' }), 'CATEGORY_IN_USE');
     await expect(updateCategory(db, food.id, { name: 'Food & drinks' })).resolves.toMatchObject({
       name: 'Food & drinks',
@@ -324,42 +331,115 @@ describe('categories', () => {
 });
 
 describe('budgets', () => {
-  it('keeps one budget per category per month', async () => {
+  const rows = async () =>
+    (await listBudgetRows(db))
+      .map((b) => [b.month, b.limit])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+
+  it('keeps one row per category per month and replaces later ones with "and later"', async () => {
     const { food } = await setup();
-    const first = await setBudget(db, '2026-12', food.id, 500000);
-    const second = await setBudget(db, '2026-12', food.id, 600000);
-    expect(second.id).toBe(first.id);
-    expect(await listBudgets(db, '2026-12')).toEqual([second]);
+    await setBudget(db, { categoryId: food.id, month: '2026-12', limit: 500000, scope: 'later' });
+    await setBudget(db, { categoryId: food.id, month: '2027-02', limit: 1200000, scope: 'month' });
+    expect(await rows()).toEqual([
+      ['2026-12', 500000],
+      ['2027-02', 1200000],
+      ['2027-03', 500000],
+    ]);
+    await setBudget(db, { categoryId: food.id, month: '2026-12', limit: 900000, scope: 'later' });
+    expect(await rows()).toEqual([['2026-12', 900000]]);
+  });
+
+  it('removes a budget for one month or from a month on, without touching records', async () => {
+    const { food, bank } = await setup();
+    await addRecord(db, {
+      type: 'expense',
+      amount: 100,
+      accountId: bank.id,
+      categoryId: food.id,
+      dateTime: '2026-12-05T10:00:00.000Z',
+    });
+    await setBudget(db, { categoryId: food.id, month: '2026-10', limit: 500000, scope: 'later' });
+    await removeBudget(db, { categoryId: food.id, month: '2026-12', scope: 'month' });
+    expect(await rows()).toEqual([
+      ['2026-10', 500000],
+      ['2026-12', 0],
+      ['2027-01', 500000],
+    ]);
+    await removeBudget(db, { categoryId: food.id, month: '2026-10', scope: 'later' });
+    expect(await rows()).toEqual([]);
+    expect(await db.records.count()).toBe(1);
   });
 
   it('accepts only expense categories and positive limits', async () => {
     const { food, salary } = await setup();
-    await expectRuleError(setBudget(db, '2026-12', salary.id, 100), 'INVALID');
-    await expectRuleError(setBudget(db, '2026-12', food.id, 0), 'INVALID');
-    await expectRuleError(setBudget(db, '2026-13', food.id, 100), 'INVALID');
+    const ok = { categoryId: food.id, month: '2026-12', scope: 'later' } as const;
+    await expectRuleError(setBudget(db, { ...ok, categoryId: salary.id, limit: 100 }), 'INVALID');
+    await expectRuleError(setBudget(db, { ...ok, limit: 0 }), 'INVALID');
+    await expectRuleError(setBudget(db, { ...ok, month: '2026-13', limit: 100 }), 'INVALID');
   });
 
-  it('copies last month without overwriting this month or reviving archived categories', async () => {
-    const { food } = await setup();
-    const travel = await createCategory(db, { kind: 'expense', name: 'Travel', ...style });
-    const old = await createCategory(db, { kind: 'expense', name: 'Old', ...style });
-    await setBudget(db, '2026-11', food.id, 500000);
-    await setBudget(db, '2026-11', travel.id, 200000);
-    await setBudget(db, '2026-11', old.id, 100000);
-    await setCategoryArchived(db, old.id, true);
-    await setBudget(db, '2026-12', travel.id, 300000);
-
-    const copied = await copyBudgetsFromPreviousMonth(db, '2026-12');
-    expect(copied.map((b) => [b.categoryId, b.limit])).toEqual([[food.id, 500000]]);
-
-    const december = await listBudgets(db, '2026-12');
-    const limits = Object.fromEntries(december.map((b) => [b.categoryId, b.limit]));
-    expect(limits).toEqual({ [food.id]: 500000, [travel.id]: 300000 });
+  it('sums expense spending by category and local month, leaving out income and transfers', async () => {
+    const { food, salary, bank, card } = await setup();
+    const at = (iso: string) => ({ accountId: bank.id, dateTime: iso });
+    // 30 Nov 20:00 IST is 14:30 UTC; 1 Dec 00:30 IST is 30 Nov 19:00 UTC.
+    await addRecord(db, {
+      type: 'expense',
+      amount: 100,
+      categoryId: food.id,
+      ...at('2026-11-30T14:30:00.000Z'),
+    });
+    await addRecord(db, {
+      type: 'expense',
+      amount: 250,
+      categoryId: food.id,
+      ...at('2026-11-30T19:00:00.000Z'),
+    });
+    await addRecord(db, {
+      type: 'income',
+      amount: 999,
+      categoryId: salary.id,
+      ...at('2026-12-02T10:00:00.000Z'),
+    });
+    await addRecord(db, {
+      type: 'transfer',
+      amount: 999,
+      toAccountId: card.id,
+      ...at('2026-12-02T10:00:00.000Z'),
+    });
+    const spending = await expenseSpending(db, '2026-11', '2026-12');
+    expect([...(spending.get(food.id) ?? [])]).toEqual([
+      ['2026-11', 100],
+      ['2026-12', 250],
+    ]);
+    expect(spending.has(salary.id)).toBe(false);
   });
 
-  it('copies across a year boundary', async () => {
-    const { food } = await setup();
-    await setBudget(db, '2026-12', food.id, 500000);
-    expect(await copyBudgetsFromPreviousMonth(db, '2027-01')).toHaveLength(1);
+  it('works out a category month with roll over from the setting', async () => {
+    const { food, bank } = await setup();
+    await setBudget(db, { categoryId: food.id, month: '2026-11', limit: 800000, scope: 'later' });
+    await addRecord(db, {
+      type: 'expense',
+      amount: 743000,
+      accountId: bank.id,
+      categoryId: food.id,
+      dateTime: '2026-11-10T10:00:00.000Z',
+    });
+    await addRecord(db, {
+      type: 'expense',
+      amount: 214000,
+      accountId: bank.id,
+      categoryId: food.id,
+      dateTime: '2026-12-10T10:00:00.000Z',
+    });
+
+    const off = await getCategoryBudget(db, food.id, '2026-12');
+    expect(off.budget).toMatchObject({ limit: 800000, spent: 214000, left: 586000 });
+    expect(off.previous).toEqual({ limit: 800000, spent: 743000 });
+    expect(off.nextLimit).toBe(800000);
+
+    await setSetting(db, 'budgetRollover', true);
+    const on = await getCategoryBudget(db, food.id, '2026-12');
+    expect(on.budget).toMatchObject({ carried: 57000, limit: 857000, left: 643000 });
+    expect(on.carriedIn).toBe(57000);
   });
 });
