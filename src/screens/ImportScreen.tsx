@@ -26,6 +26,7 @@ import { formatMoney, recordAmountDisplay } from '../domain/money';
 import { CSV_COLUMNS, ImportFileError, readMyMoneyCsv, type ReadResult } from '../domain/mymoney';
 import { dayMonthYear, localDayKey } from '../domain/time';
 import { ACCOUNT_TYPES, type Account, type Category, type CategoryKind } from '../domain/types';
+import { useBackHandler } from '../state/back';
 import { navigate } from '../state/router';
 import { Icon } from '../ui/Icon';
 import { DEFAULT_ACCOUNT_ICON } from '../ui/icons';
@@ -148,6 +149,8 @@ export function ImportScreen() {
     if (step === 1 || step === 'done') navigate('/settings');
     else setStep((step - 1) as Step);
   };
+  // The phone's back button steps back through the import, like the back arrow.
+  useBackHandler(back, step !== 1 && step !== 'done');
 
   if (step === 'done' && result && loaded) {
     return (

@@ -4,6 +4,8 @@ import '@fontsource-variable/newsreader/opsz.css';
 import '@fontsource-variable/newsreader/opsz-italic.css';
 import '@fontsource-variable/jetbrains-mono';
 import { App } from './App';
+import './state/back';
+import './state/fit';
 import './styles.css';
 
 const root = document.getElementById('app');

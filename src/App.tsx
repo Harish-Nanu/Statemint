@@ -2,7 +2,7 @@ import type { ComponentChild } from 'preact';
 import { useState } from 'preact/hooks';
 import type { CategoryKind } from './domain/types';
 import { route, routeParts } from './state/router';
-import { useMediaQuery, WIDE_QUERY } from './state/media';
+import { RAIL_QUERY, useMediaQuery, WIDE_QUERY } from './state/media';
 import { Nav, type Tab } from './ui/Nav';
 import { AccountForm } from './screens/AccountForm';
 import { AccountLedger } from './screens/AccountLedger';
@@ -52,7 +52,9 @@ function TwoPane({
  *   /settings/import, /settings/export
  */
 export function App() {
-  const wide = useMediaQuery(WIDE_QUERY);
+  const rail = useMediaQuery(RAIL_QUERY);
+  // A phone held sideways gets the side-by-side layout too, with the rail as its menu.
+  const wide = useMediaQuery(WIDE_QUERY) || rail;
   const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense');
   const path = route.value;
   const [first = 'home', second, third, fourth, fifth] = routeParts(path);
@@ -154,9 +156,16 @@ export function App() {
 
   // On phones a form takes the whole screen, so the tab bar is hidden.
   const hideNav = !wide && isForm;
+  const shell = rail
+    ? 'shell shell--wide shell--rail'
+    : wide
+      ? 'shell shell--wide'
+      : hideNav
+        ? 'shell shell--form'
+        : 'shell';
   return (
-    <div class={wide ? 'shell shell--wide' : hideNav ? 'shell shell--form' : 'shell'}>
-      {!hideNav && <Nav active={tab} wide={wide} />}
+    <div class={shell}>
+      {!hideNav && <Nav active={tab} variant={rail ? 'rail' : wide ? 'sidebar' : 'tabs'} />}
       <main class="shell__main">{content}</main>
     </div>
   );

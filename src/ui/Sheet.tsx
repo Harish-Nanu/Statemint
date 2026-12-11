@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { useBackHandler } from '../state/back';
 
 interface SheetProps {
   title: string;
@@ -10,6 +11,7 @@ interface SheetProps {
 /** Bottom sheet on phones, centered dialog on wide screens. Escape or a tap outside closes it. */
 export function Sheet({ title, onClose, children }: SheetProps) {
   const ref = useRef<HTMLDivElement>(null);
+  useBackHandler(onClose);
   useEffect(() => {
     ref.current?.focus();
     const onKey = (e: KeyboardEvent) => {

@@ -21,6 +21,7 @@ import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
+import { MonthWheelSheet } from '../ui/MonthWheel';
 import { Sheet } from '../ui/Sheet';
 
 const LONG_PRESS_MS = 550;
@@ -28,10 +29,13 @@ const LONG_PRESS_MS = 550;
 export function MonthSwitcher({
   month,
   onChange,
+  onPick,
   small = false,
 }: {
   month: MonthKey;
   onChange: (month: MonthKey) => void;
+  /** Given: the month name is a button that opens a month picker. */
+  onPick?: () => void;
   small?: boolean;
 }) {
   const { month: name, year } = monthName(month);
@@ -45,7 +49,19 @@ export function MonthSwitcher({
       >
         <Icon name="chevronLeft" size={22} />
       </button>
-      {small ? (
+      {onPick ? (
+        <h1 class="month-switch__title">
+          <button
+            type="button"
+            class="month-switch__pick"
+            aria-label={`${name} ${year}, choose another month`}
+            onClick={onPick}
+          >
+            {name} <span class="month-switch__year">{year}</span>
+            <Icon name="chevronDown" size={18} color="var(--muted)" strokeWidth={2} />
+          </button>
+        </h1>
+      ) : small ? (
         <h2 class="month-switch__title">
           {name} <span class="month-switch__year">{year}</span>
         </h2>
@@ -198,8 +214,16 @@ export function HomeScreen({
     ]);
     return { records, accounts, categories };
   }, [month]);
-  const [sheet, setSheet] = useState<{ kind: 'filter' } | { kind: 'day'; day: string } | null>(
-    null,
+  const [sheet, setSheet] = useState<
+    { kind: 'filter' } | { kind: 'day'; day: string } | { kind: 'month' } | null
+  >(null);
+  const firstYear = useLiveQuery(
+    () =>
+      db.records
+        .orderBy('dateTime')
+        .first()
+        .then((r) => (r ? new Date(r.dateTime).getFullYear() : undefined)),
+    [],
   );
 
   if (!data) return <div class="page" />;
@@ -216,7 +240,22 @@ export function HomeScreen({
 
   return (
     <div class="page">
-      <MonthSwitcher month={month} onChange={(m) => (homeMonth.value = m)} />
+      <MonthSwitcher
+        month={month}
+        onChange={(m) => (homeMonth.value = m)}
+        onPick={() => setSheet({ kind: 'month' })}
+      />
+      {sheet?.kind === 'month' && (
+        <MonthWheelSheet
+          value={month}
+          firstYear={firstYear}
+          onPick={(m) => {
+            homeMonth.value = m;
+            setSheet(null);
+          }}
+          onClose={() => setSheet(null)}
+        />
+      )}
       <div class="filter-row">
         <button type="button" class="filter-chip" onClick={() => setSheet({ kind: 'filter' })}>
           {filterAccount?.name ?? 'All accounts'}

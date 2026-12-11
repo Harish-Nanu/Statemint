@@ -9,16 +9,19 @@ const TABS: readonly { tab: Tab; label: string; icon: string }[] = [
   { tab: 'settings', label: 'Settings', icon: 'sliders' },
 ];
 
-/** Bottom bar on phones, sidebar on wide screens. */
-export function Nav({ active, wide }: { active: Tab; wide: boolean }) {
+const NAV_CLASS = { tabs: 'tabbar', sidebar: 'sidenav', rail: 'rail' } as const;
+
+/** Bottom bar on phones, a rail of icons on phones held sideways, a sidebar on wide screens. */
+export function Nav({ active, variant }: { active: Tab; variant: keyof typeof NAV_CLASS }) {
+  const base = NAV_CLASS[variant];
   return (
-    <nav class={wide ? 'sidenav' : 'tabbar'} aria-label="Main">
-      {wide && <p class="sidenav__brand">Statemint</p>}
+    <nav class={base} aria-label="Main">
+      {variant === 'sidebar' && <p class="sidenav__brand">Statemint</p>}
       {TABS.map(({ tab, label, icon }) => (
         <a
           key={tab}
           href={`#/${tab}`}
-          class={`${wide ? 'sidenav' : 'tabbar'}__item${tab === active ? ' is-active' : ''}`}
+          class={`${base}__item${tab === active ? ' is-active' : ''}`}
           aria-current={tab === active ? 'page' : undefined}
         >
           <Icon name={icon} size={22} />

@@ -24,6 +24,7 @@ import { Amount, Balance } from '../ui/Money';
 import { Segmented } from '../ui/Pickers';
 import { Sheet } from '../ui/Sheet';
 import { BudgetLine } from './BudgetLine';
+import { useBackHandler } from '../state/back';
 import { CalculatorSheet } from './Calculator';
 import { CategoryForm } from './CategoryForm';
 import { FormHeader } from './common';
@@ -281,6 +282,7 @@ export function RecordForm(props: RecordFormProps) {
   }, [recordId]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [picker, setPicker] = useState<Picker>(null);
+  useBackHandler(() => setPicker(null), picker === 'newCategory');
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
