@@ -26,5 +26,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
+    // Fixed time zone (UTC+05:30) so local-month tests give the same result everywhere.
+    env: { TZ: 'Asia/Kolkata' },
   },
 });

@@ -1,0 +1,87 @@
+/** Money in whole paise (1 rupee = 100 paise). Never a float. */
+export type Paise = number;
+
+/** A UTC instant as an ISO-8601 string, e.g. "2026-12-11T09:30:00.000Z". */
+export type UtcIso = string;
+
+/** A calendar month in local time, "YYYY-MM". */
+export type MonthKey = string;
+
+export type CurrencyCode = 'INR';
+
+export const ACCOUNT_TYPES = [
+  'cash',
+  'bank',
+  'savings',
+  'investment',
+  'credit_card',
+  'wallet',
+  'other',
+] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
+export interface Account {
+  id: string;
+  name: string;
+  type: AccountType;
+  /** Always 'INR' in v1.0.0. Per-account currency arrives in v1.1.0. */
+  currency: CurrencyCode;
+  /** May be negative, e.g. a credit card that starts with a debt. */
+  openingBalance: Paise;
+  /** Stored balance, kept up to date on every record change. May be negative. */
+  balance: Paise;
+  icon: string;
+  color: string;
+  order: number;
+  archived: boolean;
+  updatedAt: UtcIso;
+}
+
+export type CategoryKind = 'income' | 'expense';
+
+export interface Category {
+  id: string;
+  kind: CategoryKind;
+  name: string;
+  icon: string;
+  color: string;
+  order: number;
+  archived: boolean;
+  updatedAt: UtcIso;
+}
+
+export type RecordType = 'expense' | 'income' | 'transfer';
+
+interface RecordBase {
+  id: string;
+  /** Always positive. The record type decides the direction. */
+  amount: Paise;
+  accountId: string;
+  dateTime: UtcIso;
+  note: string;
+  updatedAt: UtcIso;
+}
+
+export interface CategorizedRecord extends RecordBase {
+  type: 'expense' | 'income';
+  categoryId: string;
+}
+
+export interface TransferRecord extends RecordBase {
+  type: 'transfer';
+  /** The account that receives the money. `accountId` is the one it leaves. */
+  toAccountId: string;
+}
+
+/** An expense, income or transfer entry. */
+export type MoneyRecord = CategorizedRecord | TransferRecord;
+
+export interface Budget {
+  id: string;
+  month: MonthKey;
+  /** Always an expense category. */
+  categoryId: string;
+  /** Positive limit for the month. */
+  limit: Paise;
+  updatedAt: UtcIso;
+}
