@@ -40,6 +40,8 @@ export async function createCategory(db: StatemintDB, input: CategoryInput): Pro
       color: input.color,
       order: sameKind.reduce((max, c) => Math.max(max, c.order), -1) + 1,
       archived: false,
+      // In the grid if there is room; the grid rule puts it under More otherwise (plan M3-25).
+      inGrid: true,
       updatedAt: nowUtc(),
     };
     await db.categories.add(category);
@@ -87,6 +89,16 @@ export async function setCategoryArchived(
   archived: boolean,
 ): Promise<void> {
   const changed = await db.categories.update(id, { archived, updatedAt: nowUtc() });
+  if (!changed) throw notFound('Category', id);
+}
+
+/** Shows a category in the record form's grid, or moves it under More. */
+export async function setCategoryInGrid(
+  db: StatemintDB,
+  id: string,
+  inGrid: boolean,
+): Promise<void> {
+  const changed = await db.categories.update(id, { inGrid, updatedAt: nowUtc() });
   if (!changed) throw notFound('Category', id);
 }
 

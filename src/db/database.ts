@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Account, Budget, Category, MoneyRecord } from '../domain/types';
+import type { Account, Budget, Category, MoneyRecord, SettingRow } from '../domain/types';
 import { defaultCategories } from './seed';
 
 /**
@@ -12,6 +12,7 @@ export class StatemintDB extends Dexie {
   categories!: EntityTable<Category, 'id'>;
   records!: EntityTable<MoneyRecord, 'id'>;
   budgets!: EntityTable<Budget, 'id'>;
+  settings!: EntityTable<SettingRow, 'key'>;
 
   constructor(name = 'statemint') {
     super(name);
@@ -21,6 +22,17 @@ export class StatemintDB extends Dexie {
       records: 'id, dateTime, accountId, toAccountId, categoryId',
       budgets: 'id, month, categoryId, &[month+categoryId]',
     });
+    // M3: categories gain `inGrid`; app settings get their own table (plan M3-28).
+    this.version(2)
+      .stores({ settings: 'key' })
+      .upgrade((tx) =>
+        tx
+          .table<Category, string>('categories')
+          .toCollection()
+          .modify((category) => {
+            category.inGrid = true;
+          }),
+      );
     // Runs once, when the database is first created on a device.
     this.on('populate', (tx) => {
       void tx.table<Category, string>('categories').bulkAdd(defaultCategories());

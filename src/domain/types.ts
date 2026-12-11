@@ -47,6 +47,8 @@ export interface Category {
   color: string;
   order: number;
   archived: boolean;
+  /** Shown in the record form's grid (true) or under More (false). Plan M3-23. */
+  inGrid: boolean;
   updatedAt: UtcIso;
 }
 
@@ -83,5 +85,24 @@ export interface Budget {
   categoryId: string;
   /** Positive limit for the month. */
   limit: Paise;
+  updatedAt: UtcIso;
+}
+
+/** What "Save and add another" can carry over to the next record (plan M3-21). */
+export const KEEPABLE_FIELDS = ['date', 'time', 'type', 'category', 'amount'] as const;
+export type KeepableField = (typeof KEEPABLE_FIELDS)[number];
+
+/** App settings, stored one row per key in the `settings` table (plan M3-26). */
+export interface SettingsValues {
+  addAnotherKeeps: KeepableField[];
+  /** Account picked for the last record saved; the next new record starts with it. */
+  lastAccountId: string | null;
+}
+
+export type SettingKey = keyof SettingsValues;
+
+export interface SettingRow<K extends SettingKey = SettingKey> {
+  key: K;
+  value: SettingsValues[K];
   updatedAt: UtcIso;
 }

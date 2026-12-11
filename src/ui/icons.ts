@@ -61,6 +61,11 @@ export const UI_ICONS = {
   moon: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
   rupee: 'M6 4h12 M6 9h12 M6 4c5 0 7 2 7 5s-2 5-7 5l8 7',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 11v5 M12 8h.01',
+  calculator:
+    'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M8 7h8v3H8z M8.5 14h.01 M12 14h.01 M15.5 14h.01 M8.5 17.5h.01 M12 17.5h.01 M15.5 17.5h.01',
+  swap: 'M7 4v16 M3 8l4-4 4 4 M17 20V4 M13 16l4 4 4-4',
+  grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+  pencil: 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
 } as const;
 
 export type AccountIconName = keyof typeof ACCOUNT_ICONS;

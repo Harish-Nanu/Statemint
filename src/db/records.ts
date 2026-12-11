@@ -106,3 +106,18 @@ export async function listRecordsBetween(
   const records = await db.records.where('dateTime').between(start, end, true, false).toArray();
   return records.reverse();
 }
+
+/** Every record that moves money in or out of an account at or after `start`. */
+export async function listAccountRecordsFrom(
+  db: StatemintDB,
+  accountId: string,
+  start: UtcIso,
+): Promise<MoneyRecord[]> {
+  const [out, incoming] = await Promise.all([
+    db.records.where('accountId').equals(accountId).toArray(),
+    db.records.where('toAccountId').equals(accountId).toArray(),
+  ]);
+  const byId = new Map<string, MoneyRecord>();
+  for (const r of [...out, ...incoming]) if (r.dateTime >= start) byId.set(r.id, r);
+  return [...byId.values()];
+}

@@ -1,12 +1,45 @@
 import { useState } from 'preact/hooks';
 import { db } from '../db/database';
-import { listCategories, reorderCategories } from '../db/categories';
+import { listCategories, reorderCategories, setCategoryInGrid } from '../db/categories';
+import { canMoveToGrid, categoryGrid, GRID_ALL_DIRECT, GRID_WITH_MORE } from '../domain/grid';
 import type { Category, CategoryKind } from '../domain/types';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
 import { ReorderList } from '../ui/ReorderList';
 import { TitleRow } from './common';
+
+/** A category row with a button that moves it in or out of the record form's grid (plan M3-27). */
+function GridRow({
+  category,
+  selected,
+  inGrid,
+  canMove,
+}: {
+  category: Category;
+  selected: boolean;
+  inGrid: boolean;
+  canMove: boolean;
+}) {
+  return (
+    <div class={`row row--split${selected ? ' row--selected' : ''}`}>
+      <a href={`#/settings/categories/${category.id}`} class="row__link">
+        <Icon name={category.icon} color={category.color} />
+        <span class="row__name">{category.name}</span>
+      </a>
+      <button
+        type="button"
+        class="btn btn--outline btn--tiny"
+        disabled={!canMove}
+        title={canMove ? undefined : 'The grid is full'}
+        aria-label={`${inGrid ? 'Move to More' : 'Move to the grid'}: ${category.name}`}
+        onClick={() => void setCategoryInGrid(db, category.id, !inGrid)}
+      >
+        {inGrid ? 'To More' : 'To grid'}
+      </button>
+    </div>
+  );
+}
 
 function CategoryRow({ category, selected }: { category: Category; selected: boolean }) {
   return (
@@ -37,6 +70,7 @@ export function CategoriesScreen({ kind, onKind, selectedId, wide }: Props) {
   const active = (k: CategoryKind) => all.filter((c) => c.kind === k && !c.archived);
   const list = active(kind);
   const archived = all.filter((c) => c.kind === kind && c.archived);
+  const grid = categoryGrid(list);
 
   const finishReorder = async () => {
     if (reorder)
@@ -104,9 +138,41 @@ export function CategoriesScreen({ kind, onKind, selectedId, wide }: Props) {
           onChange={setReorder}
         />
       ) : (
-        list.map((c) => (
-          <CategoryRow key={c.id} category={c} selected={wide && c.id === selectedId} />
-        ))
+        <>
+          <p class="caption caption--spaced">
+            The record form shows up to {GRID_ALL_DIRECT} categories directly, or {GRID_WITH_MORE}{' '}
+            and a More tile once any are under More.
+          </p>
+          <div class="group-head">
+            <span class="eyebrow">In the grid</span>
+            <span class="caption">
+              {grid.tiles.length} of {grid.more.length > 0 ? GRID_WITH_MORE : GRID_ALL_DIRECT}
+            </span>
+          </div>
+          {grid.tiles.map((c) => (
+            <GridRow
+              key={c.id}
+              category={c}
+              selected={wide && c.id === selectedId}
+              inGrid
+              canMove
+            />
+          ))}
+          <div class="group-head">
+            <span class="eyebrow">Under More</span>
+            <span class="caption">{grid.more.length}</span>
+          </div>
+          {grid.more.length === 0 && <p class="caption">None. Use To More to move one here.</p>}
+          {grid.more.map((c) => (
+            <GridRow
+              key={c.id}
+              category={c}
+              selected={wide && c.id === selectedId}
+              inGrid={false}
+              canMove={canMoveToGrid(list, c.id)}
+            />
+          ))}
+        </>
       )}
 
       {!reorder && (

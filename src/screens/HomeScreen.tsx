@@ -1,0 +1,330 @@
+import type { ComponentChild } from 'preact';
+import { useRef, useState } from 'preact/hooks';
+import { db } from '../db/database';
+import { listAccounts } from '../db/accounts';
+import { listCategories } from '../db/categories';
+import { listRecordsBetween } from '../db/records';
+import { groupAccountsByType } from '../domain/accounts';
+import { groupByDay, totals, touchesAccount, type DayGroup } from '../domain/ledger';
+import { formatMoney, recordAmountDisplay } from '../domain/money';
+import {
+  addMonths,
+  monthName,
+  receiptHeading,
+  shortDate,
+  toLocalInputs,
+  utcRangeOfMonth,
+} from '../domain/time';
+import type { Account, Category, MonthKey } from '../domain/types';
+import { homeAccountId, homeMonth } from '../state/home';
+import { navigate } from '../state/router';
+import { useLiveQuery } from '../state/live';
+import { Icon } from '../ui/Icon';
+import { Amount, Balance } from '../ui/Money';
+import { Sheet } from '../ui/Sheet';
+
+const LONG_PRESS_MS = 550;
+
+export function MonthSwitcher({
+  month,
+  onChange,
+  small = false,
+}: {
+  month: MonthKey;
+  onChange: (month: MonthKey) => void;
+  small?: boolean;
+}) {
+  const { month: name, year } = monthName(month);
+  return (
+    <div class={`month-switch${small ? ' month-switch--small' : ''}`}>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Previous month"
+        onClick={() => onChange(addMonths(month, -1))}
+      >
+        <Icon name="chevronLeft" size={22} />
+      </button>
+      {small ? (
+        <h2 class="month-switch__title">
+          {name} <span class="month-switch__year">{year}</span>
+        </h2>
+      ) : (
+        <h1 class="month-switch__title">
+          {name} <span class="month-switch__year">{year}</span>
+        </h1>
+      )}
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Next month"
+        onClick={() => onChange(addMonths(month, 1))}
+      >
+        <Icon name="chevronRight" size={22} />
+      </button>
+    </div>
+  );
+}
+
+export function TotalsStrip({ cells }: { cells: { label: string; value: ComponentChild }[] }) {
+  return (
+    <div class="totals">
+      {cells.map((c) => (
+        <div key={c.label} class="totals__cell">
+          <span class="eyebrow">{c.label}</span>
+          {c.value}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Long-press (touch) or right-click / context-menu key (Windows) on a day (plan M3-13, M3-20). */
+function useLongPress(onLongPress: () => void) {
+  const timer = useRef<number | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const fired = useRef(false);
+  const cancel = () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return; // mouse uses right-click
+      fired.current = false;
+      start.current = { x: e.clientX, y: e.clientY };
+      cancel();
+      timer.current = window.setTimeout(() => {
+        fired.current = true;
+        onLongPress();
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const s = start.current;
+      if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onPointerLeave: cancel,
+    onContextMenu: (e: Event) => {
+      e.preventDefault();
+      cancel();
+      if (!fired.current) onLongPress();
+      fired.current = true;
+    },
+    onClickCapture: (e: Event) => {
+      // The tap that ends a long-press must not also open a record.
+      if (fired.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        fired.current = false;
+      }
+    },
+  };
+}
+
+function Receipt({
+  group,
+  accounts,
+  categories,
+  selectedId,
+  onDayMenu,
+}: {
+  group: DayGroup;
+  accounts: Map<string, Account>;
+  categories: Map<string, Category>;
+  selectedId: string | undefined;
+  onDayMenu: (day: string) => void;
+}) {
+  const press = useLongPress(() => onDayMenu(group.day));
+  const net = totals(group.records).net;
+  return (
+    <section class="receipt" aria-label={receiptHeading(group.day)} {...press}>
+      <div class="receipt__paper">
+        <h2 class="receipt__head">{receiptHeading(group.day)}</h2>
+        <div class="receipt__rule" />
+        {group.records.map((r) => {
+          const what =
+            r.type === 'transfer' ? 'Transfer' : (categories.get(r.categoryId)?.name ?? 'Record');
+          const where =
+            r.type === 'transfer'
+              ? `${accounts.get(r.accountId)?.name ?? '?'} → ${accounts.get(r.toAccountId)?.name ?? '?'}`
+              : (accounts.get(r.accountId)?.name ?? '?');
+          return (
+            <a
+              key={r.id}
+              href={`#/home/r/${r.id}`}
+              class={`receipt__line${r.id === selectedId ? ' receipt__line--on' : ''}`}
+            >
+              <span class="receipt__main">
+                <span class="receipt__time">{toLocalInputs(r.dateTime).time}</span>
+                <span class="receipt__what">{what.toUpperCase()}</span>
+                <Amount display={recordAmountDisplay(r)} class="receipt__amt" />
+              </span>
+              <span class="receipt__sub">
+                {where}
+                {r.note ? ` · ${r.note}` : ''}
+              </span>
+            </a>
+          );
+        })}
+        <div class="receipt__rule" />
+        <div class="receipt__net">
+          <span>NET</span>
+          <Balance paise={net} class="double" />
+        </div>
+      </div>
+      <div class="receipt__edge" aria-hidden="true" />
+    </section>
+  );
+}
+
+/** Home: the month's records from all accounts as day receipts (plan M3-1 to M3-9). */
+export function HomeScreen({
+  selectedId,
+  wide,
+}: {
+  selectedId: string | undefined;
+  wide: boolean;
+}) {
+  const month = homeMonth.value;
+  const filterId = homeAccountId.value;
+  const data = useLiveQuery(async () => {
+    const { start, end } = utcRangeOfMonth(month);
+    const [records, accounts, categories] = await Promise.all([
+      listRecordsBetween(db, start, end),
+      listAccounts(db, { includeArchived: true }),
+      listCategories(db, { includeArchived: true }),
+    ]);
+    return { records, accounts, categories };
+  }, [month]);
+  const [sheet, setSheet] = useState<{ kind: 'filter' } | { kind: 'day'; day: string } | null>(
+    null,
+  );
+
+  if (!data) return <div class="page" />;
+  const accounts = new Map(data.accounts.map((a) => [a.id, a]));
+  const categories = new Map(data.categories.map((c) => [c.id, c]));
+  const filterAccount = filterId ? accounts.get(filterId) : undefined;
+  const records = filterAccount
+    ? data.records.filter((r) => touchesAccount(r, filterAccount.id))
+    : data.records;
+  const t = totals(records);
+  const groups = groupByDay(records);
+  const active = groupAccountsByType(data.accounts).flatMap((g) => g.accounts);
+  const { month: name, year } = monthName(month);
+
+  return (
+    <div class="page">
+      <MonthSwitcher month={month} onChange={(m) => (homeMonth.value = m)} />
+      <div class="filter-row">
+        <button type="button" class="filter-chip" onClick={() => setSheet({ kind: 'filter' })}>
+          {filterAccount?.name ?? 'All accounts'}
+          <Icon name="chevronDown" size={16} strokeWidth={2} />
+        </button>
+      </div>
+      <TotalsStrip
+        cells={[
+          {
+            label: 'Income',
+            value: (
+              <Amount
+                display={{ text: formatMoney(t.income, { plusSign: true }), tone: 'positive' }}
+              />
+            ),
+          },
+          {
+            label: 'Expense',
+            value: <Amount display={{ text: formatMoney(-t.expense), tone: 'negative' }} />,
+          },
+          { label: 'Net', value: <Balance paise={t.net} class="double" /> },
+        ]}
+      />
+      <p class="caption">
+        Transfers not counted in income or expense
+        {groups.length > 0 ? ' · long-press or right-click a day to add a record on it' : ''}
+      </p>
+
+      {groups.length === 0 && (
+        <p class="note-italic empty-note">
+          {active.length === 0
+            ? 'No accounts yet. Add one in Accounts, then add your first record here.'
+            : `No records in ${name} ${year}${filterAccount ? ` for ${filterAccount.name}` : ''}.`}
+        </p>
+      )}
+
+      {groups.map((g) => (
+        <Receipt
+          key={g.day}
+          group={g}
+          accounts={accounts}
+          categories={categories}
+          selectedId={selectedId}
+          onDayMenu={(day) => setSheet({ kind: 'day', day })}
+        />
+      ))}
+
+      <button
+        type="button"
+        class={wide ? 'btn btn--primary add-inline' : 'fab'}
+        onClick={() => navigate('/home/new')}
+      >
+        <Icon name="plus" size={20} strokeWidth={2.2} />
+        Add record
+      </button>
+
+      {sheet?.kind === 'filter' && (
+        <Sheet title="Show records from" onClose={() => setSheet(null)}>
+          <div class="sheet__list">
+            {[null, ...active, ...(filterAccount?.archived ? [filterAccount] : [])].map((a) => {
+              const on = (a?.id ?? null) === (filterAccount?.id ?? null);
+              return (
+                <button
+                  key={a?.id ?? 'all'}
+                  type="button"
+                  class={`row row--button${on ? ' row--picked' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => {
+                    homeAccountId.value = a?.id ?? null;
+                    setSheet(null);
+                  }}
+                >
+                  {a ? <Icon name={a.icon} color={a.color} /> : <span class="row__icon-gap" />}
+                  <span class={`row__name${a ? '' : ' row__name--strong'}`}>
+                    {a?.name ?? 'All accounts'}
+                  </span>
+                  {a && <Balance paise={a.balance} class="amount--small" />}
+                  <span class="row__check">
+                    {on && <Icon name="check" size={20} color="var(--accent)" strokeWidth={2.4} />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p class="caption">Archived accounts are not listed.</p>
+        </Sheet>
+      )}
+
+      {sheet?.kind === 'day' && (
+        <Sheet title={shortDate(sheet.day)} onClose={() => setSheet(null)}>
+          <div class="sheet__actions">
+            <button
+              type="button"
+              class="btn btn--primary"
+              onClick={() => navigate(`/home/new/${sheet.day}`)}
+            >
+              <Icon name="plus" size={18} strokeWidth={2.2} />
+              Add record on this date
+            </button>
+            <p class="caption caption--center">
+              The time is set to now; you can change it in the form.
+            </p>
+            <button type="button" class="btn btn--outline" onClick={() => setSheet(null)}>
+              Cancel
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}

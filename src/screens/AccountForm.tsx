@@ -54,8 +54,8 @@ function fromAccount(a: Account): FormState {
   };
 }
 
-/** Add (id "new") or edit an account. */
-export function AccountForm({ id }: { id: string }) {
+/** Add (id "new") or edit an account. `backTo` is where Save and Back return. */
+export function AccountForm({ id, backTo = '/accounts' }: { id: string; backTo?: string }) {
   const isNew = id === 'new';
   const account = useLiveQuery(
     () => (isNew ? Promise.resolve(null) : db.accounts.get(id).then((a) => a ?? null)),
@@ -74,7 +74,8 @@ export function AccountForm({ id }: { id: string }) {
     if (account) setForm(fromAccount(account));
   }, [account?.id]);
 
-  const back = () => navigate('/accounts');
+  const back = () => navigate(backTo);
+  const toList = () => navigate('/accounts');
   const set = (changes: Partial<FormState>) => setForm({ ...form, ...changes });
 
   if (!isNew && account === null) {
@@ -245,7 +246,7 @@ export function AccountForm({ id }: { id: string }) {
           what="account"
           onDelete={async () => {
             await deleteAccount(db, id);
-            back();
+            toList();
           }}
           onClose={() => setDialog(null)}
         />

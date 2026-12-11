@@ -29,8 +29,11 @@ function fromCategory(c: Category): FormState {
   return { kind: c.kind, name: c.name, icon: c.icon, color: c.color };
 }
 
-/** Add (id "new-expense" / "new-income") or edit a category. */
-export function CategoryForm({ id }: { id: string }) {
+/**
+ * Add (id "new-expense" / "new-income") or edit a category. With `onDone` it runs
+ * inside the record form: it returns there, passing the new category's id (plan M3-25).
+ */
+export function CategoryForm({ id, onDone }: { id: string; onDone?: (savedId?: string) => void }) {
   const newKind: CategoryKind | null =
     id === 'new-expense' ? 'expense' : id === 'new-income' ? 'income' : null;
   const isNew = newKind !== null;
@@ -58,7 +61,7 @@ export function CategoryForm({ id }: { id: string }) {
     if (data) setForm(fromCategory(data.category));
   }, [data?.category.id]);
 
-  const back = () => navigate('/settings/categories');
+  const back = () => (onDone ? onDone() : navigate('/settings/categories'));
   const set = (changes: Partial<FormState>) => setForm({ ...form, ...changes });
 
   if (!isNew && data === null) {
@@ -80,8 +83,10 @@ export function CategoryForm({ id }: { id: string }) {
     e.preventDefault();
     const name = form.name.trim();
     if (!name) return setError('Give the category a name.');
-    if (isNew) await createCategory(db, { ...form, name });
-    else
+    if (isNew) {
+      const created = await createCategory(db, { ...form, name });
+      if (onDone) return onDone(created.id);
+    } else
       await updateCategory(db, id, {
         name,
         icon: form.icon,
@@ -116,24 +121,26 @@ export function CategoryForm({ id }: { id: string }) {
             {form.kind === 'expense' ? 'Expense' : 'Income'} · preview
           </span>
         </div>
-        <div class="field">
-          <span class="field__label">Kind</span>
-          <Segmented<CategoryKind>
-            label="Kind"
-            options={[
-              { value: 'expense', label: 'Expense' },
-              { value: 'income', label: 'Income' },
-            ]}
-            value={form.kind}
-            disabled={inUse}
-            onChange={(kind) => set({ kind })}
-          />
-          <p class="caption">
-            {inUse
-              ? 'Records or budgets use this category, so its kind is fixed.'
-              : "Can't be changed once records or budgets use the category."}
-          </p>
-        </div>
+        {!onDone && (
+          <div class="field">
+            <span class="field__label">Kind</span>
+            <Segmented<CategoryKind>
+              label="Kind"
+              options={[
+                { value: 'expense', label: 'Expense' },
+                { value: 'income', label: 'Income' },
+              ]}
+              value={form.kind}
+              disabled={inUse}
+              onChange={(kind) => set({ kind })}
+            />
+            <p class="caption">
+              {inUse
+                ? 'Records or budgets use this category, so its kind is fixed.'
+                : "Can't be changed once records or budgets use the category."}
+            </p>
+          </div>
+        )}
         <div class="field">
           <label class="field__label" for="cat-name">
             Name

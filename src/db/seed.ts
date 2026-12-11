@@ -46,6 +46,7 @@ export function defaultCategories(): Category[] {
       color,
       order,
       archived: false,
+      inGrid: true,
       updatedAt,
     }));
   return [

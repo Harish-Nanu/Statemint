@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { getSettings } from '../db/settings';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
 import { TitleRow } from './common';
@@ -46,8 +47,10 @@ export function SettingsScreen() {
     return {
       expense: active.filter((c) => c.kind === 'expense').length,
       income: active.filter((c) => c.kind === 'income').length,
+      keeps: (await getSettings(db)).addAnotherKeeps,
     };
   }, []);
+  const keeps = counts?.keeps ?? [];
   return (
     <div class="page">
       <TitleRow title="Settings" />
@@ -57,6 +60,12 @@ export function SettingsScreen() {
         label="Categories"
         value={counts ? `${counts.expense} expense · ${counts.income} income` : ''}
         href="#/settings/categories"
+      />
+      <Row
+        icon="plus"
+        label="Save and add another"
+        value={counts ? (keeps.length ? `Keeps ${keeps.join(', ')}` : 'Keeps nothing') : ''}
+        href="#/settings/add-another"
       />
       <Row icon="upload" label="Import records (CSV)" soon />
       <Row icon="download" label="Export records (CSV)" soon />
