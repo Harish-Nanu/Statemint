@@ -68,8 +68,8 @@ export function SettingsScreen() {
         value={counts ? (keeps.length ? `Keeps ${keeps.join(', ')}` : 'Keeps nothing') : ''}
         href="#/settings/add-another"
       />
-      <Row icon="upload" label="Import records (CSV)" soon />
-      <Row icon="download" label="Export records (CSV)" soon />
+      <Row icon="upload" label="Import records (CSV)" href="#/settings/import" />
+      <Row icon="download" label="Export records (CSV)" href="#/settings/export" />
       <h2 class="section-head eyebrow">Budgets</h2>
       <div class="row row--tall">
         <Icon name="target" />

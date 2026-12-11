@@ -16,6 +16,8 @@ export interface AccountInput {
 
 function checkAccountInput(input: Partial<AccountInput>): void {
   if (input.name !== undefined && input.name.trim() === '') throw invalid('Account name is empty');
+  // CSV export writes a transfer's accounts as "From->To" (plan M5-11).
+  if (input.name?.includes('->')) throw invalid('Account name cannot contain "->"');
   if (input.type !== undefined && !ACCOUNT_TYPES.includes(input.type)) {
     throw invalid(`Unknown account type: ${input.type}`);
   }

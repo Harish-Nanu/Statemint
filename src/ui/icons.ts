@@ -66,6 +66,9 @@ export const UI_ICONS = {
   swap: 'M7 4v16 M3 8l4-4 4 4 M17 20V4 M13 16l4 4 4-4',
   grid: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   pencil: 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
+  file: 'M6 2h9l5 5v15H6z M14 2v6h6 M9 13h6 M9 17h6',
+  warning: 'M12 3l10 18H2z M12 10v5 M12 18h.01',
+  share: 'M12 3v13 M7 8l5-5 5 5 M5 12v8h14v-8',
 } as const;
 
 export type AccountIconName = keyof typeof ACCOUNT_ICONS;

@@ -94,6 +94,8 @@ export function AccountForm({ id, backTo = '/accounts' }: { id: string; backTo?:
     e.preventDefault();
     const name = form.name.trim();
     if (!name) return setError('Give the account a name.');
+    if (name.includes('->'))
+      return setError('The name cannot contain "->"; CSV export uses it for transfers.');
     const parsed = form.amount.trim() === '' ? 0 : parseMoney(form.amount);
     if (parsed === null) return setError('Opening balance must be an amount like 20,000.00.');
     const input = {

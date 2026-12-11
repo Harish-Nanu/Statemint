@@ -136,3 +136,9 @@ export function lastDayOfMonth(month: MonthKey): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
   return `${month}-${pad(new Date(y, m, 0).getDate())}`;
 }
+
+/** "2026-12-11" -> "11 Dec 2026". */
+export function dayMonthYear(dayKey: string): string {
+  const d = dayParts(dayKey);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}

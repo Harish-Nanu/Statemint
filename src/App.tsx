@@ -12,7 +12,9 @@ import { BudgetsScreen } from './screens/BudgetsScreen';
 import { CategoriesScreen } from './screens/CategoriesScreen';
 import { CategoryBudget } from './screens/CategoryBudget';
 import { CategoryForm } from './screens/CategoryForm';
+import { ExportScreen } from './screens/ExportScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { ImportScreen } from './screens/ImportScreen';
 import { RecordForm } from './screens/RecordForm';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { EmptyPane } from './screens/common';
@@ -46,7 +48,8 @@ function TwoPane({
  *   /accounts, /accounts/new, /accounts/:id, /accounts/:id/edit,
  *   /accounts/:id/new, /accounts/:id/r/:record
  *   /budgets, /budgets/c/:category, /budgets/c/:category/r/:record
- *   /settings, /settings/categories[/:id], /settings/add-another
+ *   /settings, /settings/categories[/:id], /settings/add-another,
+ *   /settings/import, /settings/export
  */
 export function App() {
   const wide = useMediaQuery(WIDE_QUERY);
@@ -122,6 +125,12 @@ export function App() {
     );
   } else if (tab === 'settings' && second === 'add-another') {
     content = <AddAnotherScreen />;
+  } else if (tab === 'settings' && second === 'import') {
+    content = <ImportScreen />;
+    isForm = true;
+  } else if (tab === 'settings' && second === 'export') {
+    content = <ExportScreen />;
+    isForm = true;
   } else if (tab === 'settings') {
     content = <SettingsScreen />;
   } else {
