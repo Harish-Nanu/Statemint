@@ -21,7 +21,11 @@ import { EmptyPane } from './screens/common';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** List and editor: side by side on wide screens, one at a time on phones. */
+/**
+ * List and editor: side by side on wide screens, one at a time on phones. Both layouts
+ * keep the editor in the same place in the tree, so turning the phone (which switches
+ * between them) keeps an open form and what was typed in it.
+ */
 function TwoPane({
   wide,
   list,
@@ -33,11 +37,16 @@ function TwoPane({
   editor: ComponentChild | null;
   empty: string;
 }) {
-  if (!wide) return <>{editor ?? list}</>;
+  const showList = wide || editor === null;
+  const showEditor = wide || editor !== null;
   return (
-    <div class="two-pane">
-      <div class="two-pane__list">{list}</div>
-      <div class="two-pane__editor">{editor ?? <EmptyPane text={empty} />}</div>
+    <div class={wide ? 'two-pane' : undefined}>
+      {showList && <div class={wide ? 'two-pane__list' : undefined}>{list}</div>}
+      {showEditor && (
+        <div class={wide ? 'two-pane__editor' : undefined}>
+          {editor ?? <EmptyPane text={empty} />}
+        </div>
+      )}
     </div>
   );
 }

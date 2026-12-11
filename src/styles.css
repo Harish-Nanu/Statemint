@@ -42,6 +42,17 @@ body {
   min-height: 100%;
 }
 
+html {
+  /* Scrolling only: no pinch zoom (the viewport tag asks the same). */
+  touch-action: pan-x pan-y;
+}
+
+/* Nothing may make the page wider than the screen. Clip, unlike hidden, keeps
+   sticky headers working. */
+.shell {
+  overflow-x: clip;
+}
+
 button,
 input {
   font: inherit;
@@ -507,7 +518,9 @@ a.row:hover {
   position: sticky;
   top: 0;
   z-index: 2;
-  min-height: 64px;
+  /* 64px below the status bar: the status bar must not eat into the bar's own
+     height, or the Save button touches the line under it. */
+  min-height: calc(64px + var(--safe-top));
   padding: var(--safe-top) 12px 0 8px;
   display: flex;
   align-items: center;
@@ -556,6 +569,10 @@ fieldset.field > legend {
 }
 
 .input-line {
+  /* Android draws date and time boxes with a minimum width wider than their column;
+     without these they stick out past the screen edge. */
+  width: 100%;
+  min-width: 0;
   height: 44px;
   border: 0;
   border-bottom: 1px solid var(--ink);
