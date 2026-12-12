@@ -31,7 +31,7 @@ function GridRow({
         type="button"
         class="btn btn--outline btn--tiny"
         disabled={!canMove}
-        title={canMove ? undefined : 'The grid is full'}
+        title={canMove ? undefined : 'The grid is full: move one To More first'}
         aria-label={`${inGrid ? 'Move to More' : 'Move to the grid'}: ${category.name}`}
         onClick={() => void setCategoryInGrid(db, category.id, !inGrid)}
       >
@@ -163,6 +163,11 @@ export function CategoriesScreen({ kind, onKind, selectedId, wide }: Props) {
             <span class="caption">{grid.more.length}</span>
           </div>
           {grid.more.length === 0 && <p class="caption">None. Use To More to move one here.</p>}
+          {grid.more.length > 0 && !grid.more.some((c) => canMoveToGrid(list, c.id)) && (
+            <p class="caption caption--spaced">
+              The grid is full. Move one To More to free a place, then any of these can take it.
+            </p>
+          )}
           {grid.more.map((c) => (
             <GridRow
               key={c.id}

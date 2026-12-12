@@ -22,6 +22,7 @@ import { DEFAULT_ACCOUNT_ICON } from '../ui/icons';
 import type { StatemintDB } from './database';
 import { invalid, notFound } from './errors';
 import { newId } from './ids';
+import { settleGrid } from './categories';
 import { getSettings, setSetting } from './settings';
 
 /** Icon and color of a category the import creates (Other icon, slate). */
@@ -203,7 +204,7 @@ export async function runImport(
         color: NEW_CATEGORY_LOOK.color,
         order: ++order[c.kind],
         archived: false,
-        // The grid rule puts it under More when the grid is full (plan M3-25).
+        // Cleared below for those the full grid cannot show (plan M3-25).
         inGrid: true,
         updatedAt,
       };
@@ -226,6 +227,7 @@ export async function runImport(
 
     await db.accounts.bulkAdd(newAccounts);
     await db.categories.bulkAdd(newCategories);
+    await settleGrid(db);
     await db.records.bulkAdd(records);
     for (const b of preview.balances) {
       const id = real(b.id);

@@ -60,15 +60,78 @@ describe('schema version 2 (plan M3-28)', () => {
   });
 });
 
-describe('categories in the grid', () => {
-  it('new categories start in the grid (plan M3-25)', async () => {
-    const pets = await createCategory(db, {
-      kind: 'expense',
-      name: 'Pets',
-      icon: 'paw',
-      color: '#C2410C',
+describe('schema version 3 (plan M3-27)', () => {
+  it('clears "in grid" on categories the full grid could not show', async () => {
+    const name = `upgrade3-${newId()}`;
+    const v2 = new Dexie(name);
+    v2.version(1).stores({
+      accounts: 'id',
+      categories: 'id, kind',
+      records: 'id, dateTime, accountId, toAccountId, categoryId',
+      budgets: 'id, month, categoryId, &[month+categoryId]',
     });
-    expect(pets.inGrid).toBe(true);
+    v2.version(2).stores({ settings: 'key' });
+    await v2.table('categories').bulkAdd(
+      Array.from({ length: 17 }, (_, i) => ({
+        id: `c${i}`,
+        kind: 'expense',
+        name: `Cat ${i}`,
+        icon: 'dots',
+        color: '#475569',
+        order: i,
+        archived: false,
+        inGrid: true,
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })),
+    );
+    v2.close();
+
+    const upgraded = new StatemintDB(name);
+    const all = (await upgraded.categories.toArray()).sort((a, b) => a.order - b.order);
+    expect(all.map((c) => c.inGrid)).toEqual([
+      ...Array<boolean>(14).fill(true),
+      false,
+      false,
+      false,
+    ]);
+    await upgraded.delete();
+  });
+});
+
+describe('categories in the grid', () => {
+  const add = (name: string) =>
+    createCategory(db, { kind: 'expense', name, icon: 'paw', color: '#C2410C' });
+  const flags = async () =>
+    (await listCategories(db, { kind: 'expense' })).map((c) => [c.name, c.inGrid] as const);
+
+  it('new categories start in the grid while there is room (plan M3-25)', async () => {
+    const other = must((await listCategories(db, { kind: 'income' }))[0]);
+    const job = await createCategory(db, { ...other, name: 'Side job', kind: 'income' });
+    expect(job.inGrid).toBe(true);
+  });
+
+  it('a new category goes under More when the grid is full, and the 15th joins it', async () => {
+    const pets = await add('Pets'); // the 15 defaults fill the grid
+    expect(pets.inGrid).toBe(false);
+    const list = await flags();
+    expect(list.filter(([, inGrid]) => inGrid)).toHaveLength(14);
+    expect(list.slice(14)).toEqual([
+      ['Other', false],
+      ['Pets', false],
+    ]);
+  });
+
+  it('moving one To More frees a place that any category under More can take', async () => {
+    await add('Pets');
+    await add('Tax');
+    const first = must((await listCategories(db, { kind: 'expense' }))[0]);
+    const tax = must((await listCategories(db, { kind: 'expense' })).find((c) => c.name === 'Tax'));
+    await expect(setCategoryInGrid(db, tax.id, true)).rejects.toThrow('The grid is full');
+    await setCategoryInGrid(db, first.id, false);
+    // Nothing fills the place by itself.
+    expect((await flags()).filter(([, inGrid]) => inGrid)).toHaveLength(13);
+    await setCategoryInGrid(db, tax.id, true);
+    expect((await db.categories.get(tax.id))?.inGrid).toBe(true);
   });
 
   it('can be moved under More and back', async () => {

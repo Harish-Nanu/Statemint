@@ -457,16 +457,27 @@ export function RecordForm(props: RecordFormProps) {
 
           {isTransfer ? (
             <div class="field">
-              <span class="field__label">From</span>
-              <AccountRowButton
-                label="From"
-                account={byId(draft.accountId)}
-                onClick={() => setPicker('from')}
-              />
-              <div class="swap-row">
+              <div class="transfer-pair">
+                <span class="field__label transfer-pair__from-label">From</span>
+                <div class="transfer-pair__from">
+                  <AccountRowButton
+                    label="From"
+                    account={byId(draft.accountId)}
+                    onClick={() => setPicker('from')}
+                  />
+                </div>
+                <span class="field__label transfer-pair__to-label">To</span>
+                <div class="transfer-pair__to">
+                  <AccountRowButton
+                    label="To"
+                    account={byId(draft.toAccountId)}
+                    onClick={() => setPicker('to')}
+                  />
+                </div>
+                {/* Halfway between the two rows, on the right (spans rows 2 to 4). */}
                 <button
                   type="button"
-                  class="icon-btn icon-btn--ring"
+                  class="icon-btn icon-btn--ring transfer-pair__swap"
                   aria-label="Swap From and To"
                   onClick={() =>
                     set({ accountId: draft.toAccountId, toAccountId: draft.accountId })
@@ -475,12 +486,6 @@ export function RecordForm(props: RecordFormProps) {
                   <Icon name="swap" size={18} />
                 </button>
               </div>
-              <span class="field__label">To</span>
-              <AccountRowButton
-                label="To"
-                account={byId(draft.toAccountId)}
-                onClick={() => setPicker('to')}
-              />
               <p class="caption">
                 Moves money between your accounts; not counted as income or expense.
               </p>

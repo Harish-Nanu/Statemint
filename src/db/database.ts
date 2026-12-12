@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Account, Budget, Category, MoneyRecord, SettingRow } from '../domain/types';
+import { overflowIds } from '../domain/grid';
 import { defaultCategories } from './seed';
 
 /**
@@ -33,6 +34,18 @@ export class StatemintDB extends Dexie {
             category.inGrid = true;
           }),
       );
+    // "In grid" now means shown in the grid: clear it on categories the full grid
+    // could not show, so moving one To More frees a place (plan M3-27).
+    this.version(3).upgrade(async (tx) => {
+      const table = tx.table<Category, string>('categories');
+      const all = await table.toArray();
+      for (const kind of ['expense', 'income'] as const) {
+        const active = all
+          .filter((c) => c.kind === kind && !c.archived)
+          .sort((a, b) => a.order - b.order);
+        for (const id of overflowIds(active)) await table.update(id, { inGrid: false });
+      }
+    });
     // Runs once, when the database is first created on a device.
     this.on('populate', (tx) => {
       void tx.table<Category, string>('categories').bulkAdd(defaultCategories());

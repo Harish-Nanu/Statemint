@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canMoveToGrid, categoryGrid } from './grid';
+import { canMoveToGrid, categoryGrid, newCategoryInGrid, overflowIds } from './grid';
 import type { Category } from './types';
 
 const cats = (n: number, outOfGrid: number[] = []): Category[] =>
@@ -55,7 +55,36 @@ describe('canMoveToGrid', () => {
     expect(canMoveToGrid(cats(17, [16]), 'c16')).toBe(false);
   });
 
-  it('is true for an early category, which pushes the 14th under More', () => {
-    expect(canMoveToGrid(cats(17, [0]), 'c0')).toBe(true);
+  it('is false for an early category too: nothing is pushed out of a full grid', () => {
+    expect(canMoveToGrid(cats(17, [0, 15, 16]), 'c0')).toBe(false);
+  });
+
+  it('is true for any category under More once a place is free', () => {
+    const list = cats(17, [0, 1, 15, 16]); // 13 in the grid
+    expect(['c0', 'c1', 'c15', 'c16'].every((id) => canMoveToGrid(list, id))).toBe(true);
+  });
+});
+
+describe('newCategoryInGrid', () => {
+  it('goes into the grid while there is room', () => {
+    expect(newCategoryInGrid(cats(14))).toBe(true); // 15, all shown directly
+    expect(newCategoryInGrid(cats(14, [0]))).toBe(true); // 14 in the grid
+  });
+
+  it('goes under More when the grid is full', () => {
+    expect(newCategoryInGrid(cats(15))).toBe(false);
+    expect(newCategoryInGrid(cats(16, [0, 1]))).toBe(false);
+  });
+});
+
+describe('overflowIds', () => {
+  it('lists in-grid categories the grid cannot show', () => {
+    expect(overflowIds(cats(17))).toEqual(['c14', 'c15', 'c16']);
+    expect(overflowIds(cats(16, [15]))).toEqual(['c14']);
+  });
+
+  it('is empty when the flags already match the grid', () => {
+    expect(overflowIds(cats(15))).toEqual([]);
+    expect(overflowIds(cats(17, [14, 15, 16]))).toEqual([]);
   });
 });

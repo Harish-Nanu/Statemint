@@ -58,7 +58,6 @@ export function MonthSwitcher({
             onClick={onPick}
           >
             {name} <span class="month-switch__year">{year}</span>
-            <Icon name="chevronDown" size={18} color="var(--muted)" strokeWidth={2} />
           </button>
         </h1>
       ) : small ? (

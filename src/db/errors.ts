@@ -1,5 +1,10 @@
 export type RuleErrorCode =
-  'NOT_FOUND' | 'INVALID' | 'ACCOUNT_HAS_RECORDS' | 'CATEGORY_HAS_RECORDS' | 'CATEGORY_IN_USE';
+  | 'NOT_FOUND'
+  | 'INVALID'
+  | 'ACCOUNT_HAS_RECORDS'
+  | 'CATEGORY_HAS_RECORDS'
+  | 'CATEGORY_IN_USE'
+  | 'GRID_FULL';
 
 /**
  * A rule about the data was broken. `code` lets the UI show the right message.

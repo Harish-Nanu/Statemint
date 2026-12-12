@@ -26,8 +26,31 @@ export function categoryGrid(active: readonly Category[]): CategoryGrid {
   return { tiles, more: active.filter((c) => !shown.has(c.id)) };
 }
 
-/** Whether setting `id` to "in grid" would actually show it in the grid (the grid may be full). */
+/** Whether `inGrid` of `total` categories can all be shown in the grid. */
+function fits(inGrid: number, total: number): boolean {
+  return inGrid <= GRID_WITH_MORE || (inGrid === total && total <= GRID_ALL_DIRECT);
+}
+
+/**
+ * Whether `id` (now under More) can go into the grid without pushing another one out:
+ * the grid must have a free place (plan M3-27).
+ */
 export function canMoveToGrid(active: readonly Category[], id: string): boolean {
-  const after = active.map((c) => (c.id === id ? { ...c, inGrid: true } : c));
-  return categoryGrid(after).tiles.some((c) => c.id === id);
+  const inGrid = active.filter((c) => c.inGrid || c.id === id).length;
+  return fits(inGrid, active.length);
+}
+
+/** Whether a new category of this kind goes into the grid, or under More (plan M3-25). */
+export function newCategoryInGrid(active: readonly Category[]): boolean {
+  return fits(active.filter((c) => c.inGrid).length + 1, active.length + 1);
+}
+
+/**
+ * The ids whose "in grid" flag must be cleared so that the flag means exactly
+ * "shown in the grid": the in-grid ones past the 14th go under More. Without this,
+ * a category moved To More is quietly replaced by one that was flagged but did not fit.
+ */
+export function overflowIds(active: readonly Category[]): string[] {
+  const shown = new Set(categoryGrid(active).tiles.map((c) => c.id));
+  return active.filter((c) => c.inGrid && !shown.has(c.id)).map((c) => c.id);
 }

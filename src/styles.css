@@ -368,12 +368,41 @@ a.row:hover {
   color: var(--muted);
 }
 
+.reorder-list {
+  position: relative;
+}
+
+/* Rows slide into new places; the dragged one lifts and follows the finger. */
 .row--reorder {
   touch-action: none;
+  position: relative;
+  background: var(--paper);
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .row--dragging {
-  background: var(--selected);
+  z-index: 2;
+  transition:
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+  background: var(--paper);
+  border-bottom-color: transparent;
+  border-radius: 8px;
+  box-shadow:
+    0 10px 24px rgba(24, 24, 27, 0.18),
+    0 0 0 1px var(--line);
+}
+
+.row--settling {
+  z-index: 1;
+}
+
+.row--dragging .drag-handle {
+  cursor: grabbing;
+  color: var(--ink);
 }
 
 .drag-handle {
@@ -387,6 +416,7 @@ a.row:hover {
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 8px;
 }
 
 .archived-toggle {
@@ -772,6 +802,41 @@ fieldset.field > legend {
 
 .shell--wide .sheet-backdrop {
   align-items: center;
+}
+
+/* Slides up when opened, follows a swipe down, and slides away when closed by one. */
+.sheet-backdrop {
+  animation: fade-in 0.18s ease-out;
+  transition: opacity 0.18s ease-in;
+}
+
+.sheet-backdrop--closing {
+  opacity: 0;
+}
+
+.sheet {
+  animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.18s ease-out;
+}
+
+.sheet--dragging {
+  transition: none;
+}
+
+.shell--wide .sheet {
+  animation: fade-in 0.15s ease-out;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .shell--wide .sheet {
@@ -1209,10 +1274,29 @@ fieldset.field > legend {
   color: var(--muted);
 }
 
-.swap-row {
-  display: flex;
-  justify-content: center;
-  margin: -4px 0;
+/* From and To on the left; the swap button on the right, halfway between the two rows. */
+.transfer-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 8px;
+}
+
+.transfer-pair > .field__label,
+.transfer-pair__from,
+.transfer-pair__to {
+  grid-column: 1;
+  min-width: 0;
+}
+
+.transfer-pair__to-label {
+  margin-top: 8px;
+}
+
+.transfer-pair__swap {
+  grid-column: 2;
+  grid-row: 2 / 5;
+  align-self: center;
 }
 
 .field-pair {
@@ -2200,10 +2284,6 @@ a.budget-row:hover,
   background: var(--selected);
 }
 
-.month-switch__pick svg {
-  align-self: center;
-}
-
 .wheels {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
@@ -2267,4 +2347,54 @@ a.budget-row:hover,
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* ---------- Press feedback ---------- */
+.btn,
+.fab,
+.icon-btn,
+.cat-tile,
+.chip,
+.tab,
+.drag-handle,
+.month-switch__pick {
+  transition:
+    transform 0.12s ease,
+    background-color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.btn:active:not(:disabled),
+.fab:active,
+.cat-tile:active,
+.chip:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.icon-btn:active:not(:disabled),
+.drag-handle:active {
+  transform: scale(0.9);
+  background: var(--selected);
+}
+
+.row,
+.pick-row {
+  transition: background-color 0.12s ease;
+}
+
+a.row:active,
+.row__link:active,
+button.row:active,
+.pick-row:active,
+.month-switch__pick:active {
+  background: var(--selected);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

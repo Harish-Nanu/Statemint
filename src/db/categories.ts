@@ -1,3 +1,4 @@
+import { canMoveToGrid, newCategoryInGrid, overflowIds } from '../domain/grid';
 import type { Category, CategoryKind } from '../domain/types';
 import { nowUtc } from '../domain/time';
 import type { StatemintDB } from './database';
@@ -28,10 +29,31 @@ export async function listCategories(
   return all.filter((c) => includeArchived || !c.archived).sort((a, b) => a.order - b.order);
 }
 
+/** One kind's active categories in the user's order, as the grid rule reads them. */
+function activeOf(all: readonly Category[], kind: CategoryKind): Category[] {
+  return all.filter((c) => c.kind === kind && !c.archived).sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Keeps "in grid" true only for categories the grid really shows, so that moving
+ * one To More frees a place the user can fill (plan M3-27). Call inside a
+ * transaction that includes the categories table, after any change to them.
+ */
+export async function settleGrid(db: StatemintDB): Promise<void> {
+  const all = await db.categories.toArray();
+  const updatedAt = nowUtc();
+  for (const kind of ['expense', 'income'] as const) {
+    for (const id of overflowIds(activeOf(all, kind))) {
+      await db.categories.update(id, { inGrid: false, updatedAt });
+    }
+  }
+}
+
 export async function createCategory(db: StatemintDB, input: CategoryInput): Promise<Category> {
   checkCategoryInput(input);
   return db.transaction('rw', db.categories, async () => {
     const sameKind = await db.categories.where('kind').equals(input.kind).toArray();
+    const active = activeOf(sameKind, input.kind);
     const category: Category = {
       id: newId(),
       kind: input.kind,
@@ -40,11 +62,12 @@ export async function createCategory(db: StatemintDB, input: CategoryInput): Pro
       color: input.color,
       order: sameKind.reduce((max, c) => Math.max(max, c.order), -1) + 1,
       archived: false,
-      // In the grid if there is room; the grid rule puts it under More otherwise (plan M3-25).
-      inGrid: true,
+      // In the grid if there is room, otherwise under More (plan M3-25).
+      inGrid: newCategoryInGrid(active),
       updatedAt: nowUtc(),
     };
     await db.categories.add(category);
+    await settleGrid(db);
     return category;
   });
 }
@@ -79,6 +102,7 @@ export async function updateCategory(
       updatedAt: nowUtc(),
     };
     await db.categories.put(updated);
+    await settleGrid(db);
     return updated;
   });
 }
@@ -88,18 +112,32 @@ export async function setCategoryArchived(
   id: string,
   archived: boolean,
 ): Promise<void> {
-  const changed = await db.categories.update(id, { archived, updatedAt: nowUtc() });
-  if (!changed) throw notFound('Category', id);
+  await db.transaction('rw', db.categories, async () => {
+    const changed = await db.categories.update(id, { archived, updatedAt: nowUtc() });
+    if (!changed) throw notFound('Category', id);
+    await settleGrid(db);
+  });
 }
 
-/** Shows a category in the record form's grid, or moves it under More. */
+/**
+ * Shows a category in the record form's grid, or moves it under More.
+ * Moving one into a full grid is refused rather than pushing another out.
+ */
 export async function setCategoryInGrid(
   db: StatemintDB,
   id: string,
   inGrid: boolean,
 ): Promise<void> {
-  const changed = await db.categories.update(id, { inGrid, updatedAt: nowUtc() });
-  if (!changed) throw notFound('Category', id);
+  await db.transaction('rw', db.categories, async () => {
+    const category = await db.categories.get(id);
+    if (!category) throw notFound('Category', id);
+    if (inGrid && !category.inGrid) {
+      const active = activeOf(await db.categories.toArray(), category.kind);
+      if (!canMoveToGrid(active, id)) throw new RuleError('GRID_FULL', 'The grid is full');
+    }
+    await db.categories.update(id, { inGrid, updatedAt: nowUtc() });
+    await settleGrid(db);
+  });
 }
 
 /**
@@ -114,6 +152,7 @@ export async function deleteCategory(db: StatemintDB, id: string): Promise<void>
     }
     await db.budgets.where('categoryId').equals(id).delete();
     await db.categories.delete(id);
+    await settleGrid(db);
   });
 }
 
@@ -138,5 +177,6 @@ export async function reorderCategories(db: StatemintDB, ids: readonly string[])
       if (category && category.order !== order)
         await db.categories.update(id, { order, updatedAt });
     }
+    await settleGrid(db);
   });
 }
