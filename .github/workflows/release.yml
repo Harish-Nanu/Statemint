@@ -29,4 +29,5 @@ jobs:
       - uses: softprops/action-gh-release@v3
         with:
           draft: true
-          files: artifacts/*
+          # The Windows artifact keeps its msi/ and nsis/ folders.
+          files: artifacts/**/*
