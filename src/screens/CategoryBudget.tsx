@@ -22,7 +22,7 @@ import { Icon } from '../ui/Icon';
 import { Amount } from '../ui/Money';
 import { BudgetEditor } from './BudgetSheets';
 import { BudgetBar, Plain } from './BudgetsScreen';
-import { MonthSwitcher } from './HomeScreen';
+import { MonthHeader } from './HomeScreen';
 
 function DropCell({
   label,
@@ -138,7 +138,7 @@ export function CategoryBudget({ id, wide }: { id: string; wide: boolean }) {
           {name} {year}
         </p>
       ) : (
-        <MonthSwitcher month={month} onChange={(m) => (budgetsMonth.value = m)} small />
+        <MonthHeader month={month} onChange={(m) => (budgetsMonth.value = m)} small />
       )}
 
       {budget ? (

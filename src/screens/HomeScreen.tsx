@@ -41,6 +41,8 @@ export function MonthSwitcher({
   small?: boolean;
 }) {
   const { month: name, year } = monthName(month);
+  // A small switcher sits under a page's own title, so it is a sub-heading.
+  const Title = small ? 'h2' : 'h1';
   return (
     <div class={`month-switch${small ? ' month-switch--small' : ''}`}>
       <button
@@ -52,7 +54,7 @@ export function MonthSwitcher({
         <Icon name="chevronLeft" size={22} />
       </button>
       {onPick ? (
-        <h1 class="month-switch__title">
+        <Title class="month-switch__title">
           <button
             type="button"
             class="month-switch__pick"
@@ -61,7 +63,7 @@ export function MonthSwitcher({
           >
             {name} <span class="month-switch__year">{year}</span>
           </button>
-        </h1>
+        </Title>
       ) : small ? (
         <h2 class="month-switch__title">
           {name} <span class="month-switch__year">{year}</span>
@@ -104,10 +106,13 @@ function useFirstRecordYear(): number | undefined {
 export function MonthHeader({
   month,
   onChange,
+  small = false,
   children,
 }: {
   month: MonthKey;
   onChange: (month: MonthKey) => void;
+  /** The smaller month title, as on an account's page. */
+  small?: boolean;
   children?: ComponentChildren;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -124,7 +129,7 @@ export function MonthHeader({
   });
   return (
     <div class="month-head" ref={ref}>
-      <MonthSwitcher month={month} onChange={go} onPick={() => setPicking(true)} />
+      <MonthSwitcher month={month} onChange={go} onPick={() => setPicking(true)} small={small} />
       {picking && (
         <MonthWheelSheet
           value={month}

@@ -18,7 +18,7 @@ import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
-import { MonthSwitcher, TotalsStrip } from './HomeScreen';
+import { MonthHeader, TotalsStrip } from './HomeScreen';
 
 /** Tapping an account: its records month by month, with the balance after each (plan M3-8, 7b). */
 export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
@@ -82,18 +82,19 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
         <Balance paise={account.balance} class="amount--large double" />
       </div>
 
-      <MonthSwitcher month={month} onChange={setMonth} small />
-      <TotalsStrip
-        cells={[
-          { label: firstDay, value: <Balance paise={ledger.start} /> },
-          { label: 'Change', value: <Balance paise={ledger.end - ledger.start} /> },
-          {
-            label: isCurrent ? 'Now' : dayMonth(lastDayOfMonth(month)),
-            value: <Balance paise={ledger.end} />,
-          },
-        ]}
-      />
-      <p class="caption">Right column: balance after each record</p>
+      <MonthHeader month={month} onChange={setMonth} small>
+        <TotalsStrip
+          cells={[
+            { label: firstDay, value: <Balance paise={ledger.start} /> },
+            { label: 'Change', value: <Balance paise={ledger.end - ledger.start} /> },
+            {
+              label: isCurrent ? 'Now' : dayMonth(lastDayOfMonth(month)),
+              value: <Balance paise={ledger.end} />,
+            },
+          ]}
+        />
+        <p class="caption">Right column: balance after each record</p>
+      </MonthHeader>
 
       {ledger.records.length === 0 && (
         <p class="note-italic empty-note">No records for this account in this month.</p>
