@@ -50,11 +50,23 @@ describe('runImport', () => {
     const preview = await previewImport(db, rows, summary, choices);
     expect(preview.drafts).toHaveLength(4);
     expect(preview.newAccounts).toEqual([
-      { key: 'hsbc live+ card', name: 'HSBC Live+ Card', type: 'credit_card' },
-      { key: 'hsbc salary account', name: 'HSBC Salary Account', type: 'bank' },
+      {
+        key: 'hsbc live+ card',
+        name: 'HSBC Live+ Card',
+        type: 'credit_card',
+        icon: 'card',
+        color: '#BE185D',
+      },
+      {
+        key: 'hsbc salary account',
+        name: 'HSBC Salary Account',
+        type: 'bank',
+        icon: 'bank',
+        color: '#1D4ED8',
+      },
     ]);
     expect(preview.newCategories).toEqual([
-      { key: 'income|grants', name: 'Grants', kind: 'income' },
+      { key: 'income|grants', name: 'Grants', kind: 'income', icon: 'dots', color: '#475569' },
     ]);
     expect(preview.balances.map((b) => [b.name, b.isNew, b.before, b.after])).toEqual([
       ['HSBC Live+ Card', true, 0, 187950],
@@ -190,6 +202,52 @@ describe('import memory (plan M5-17)', () => {
     const memory = (await getSettings(db)).importMemory;
     expect(memory.accounts['hsbc live+ card']).toBeUndefined();
     expect(memory.categories['income|grants']).toBeUndefined();
+  });
+
+  it('creates new items with the edited name, icon and color, and remembers renamed ones', async () => {
+    const first = await load();
+    first.choices.accounts.set('hsbc live+ card', {
+      kind: 'new',
+      type: 'credit_card',
+      look: { name: ' Live+ Card ', icon: 'wallet', color: '#15803D' },
+    });
+    first.choices.categories.set('income|grants', {
+      kind: 'new',
+      look: { name: 'Grants', icon: 'gift', color: '#BE185D' },
+    });
+    await runImport(db, first.rows, first.summary, first.choices);
+    const card = (await db.accounts.toArray()).find((a) => a.name === 'Live+ Card');
+    expect([card?.icon, card?.color, card?.balance]).toEqual(['wallet', '#15803D', 187950]);
+    const grants = (await db.categories.toArray()).find((c) => c.name === 'Grants');
+    expect([grants?.icon, grants?.color]).toEqual(['gift', '#BE185D']);
+    const memory = (await getSettings(db)).importMemory;
+    expect(memory.accounts['hsbc live+ card']).toBe(card?.id); // renamed: remembered
+    expect(memory.categories['income|grants']).toBeUndefined(); // same name: found next time
+    const again = await load();
+    expect(again.choices.accounts.get('hsbc live+ card')).toEqual({
+      kind: 'existing',
+      id: card?.id,
+    });
+  });
+
+  it('refuses a new account without a name or with the transfer arrow', async () => {
+    const first = await load();
+    const look = { icon: 'bank', color: '#1D4ED8' };
+    first.choices.accounts.set('hsbc live+ card', {
+      kind: 'new',
+      type: 'bank',
+      look: { ...look, name: '  ' },
+    });
+    await expect(runImport(db, first.rows, first.summary, first.choices)).rejects.toThrow(
+      'no name',
+    );
+    first.choices.accounts.set('hsbc live+ card', {
+      kind: 'new',
+      type: 'bank',
+      look: { ...look, name: 'A->B' },
+    });
+    await expect(runImport(db, first.rows, first.summary, first.choices)).rejects.toThrow('->');
+    expect(await db.records.count()).toBe(0);
   });
 
   it('refuses a badly shaped memory', async () => {

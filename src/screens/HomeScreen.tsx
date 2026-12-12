@@ -1,4 +1,4 @@
-import type { ComponentChild } from 'preact';
+import type { ComponentChild, ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { db } from '../db/database';
 import { listAccounts } from '../db/accounts';
@@ -23,6 +23,7 @@ import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { MonthWheelSheet } from '../ui/MonthWheel';
 import { Sheet } from '../ui/Sheet';
+import { slideIn, useSwipe } from '../ui/swipe';
 
 const LONG_PRESS_MS = 550;
 
@@ -77,6 +78,64 @@ export function MonthSwitcher({
       >
         <Icon name="chevronRight" size={22} />
       </button>
+    </div>
+  );
+}
+
+/** The year of the first record, so the month wheels reach back to it. */
+function useFirstRecordYear(): number | undefined {
+  return useLiveQuery(
+    () =>
+      db.records
+        .orderBy('dateTime')
+        .first()
+        .then((r) => (r ? new Date(r.dateTime).getFullYear() : undefined)),
+    [],
+  );
+}
+
+/**
+ * The top of Home and Budgets: the month with its arrows, the month wheels
+ * (tap the month) and the summary in `children`. A sideways swipe anywhere on
+ * it changes the month; right to left is the next one. Swipes elsewhere on
+ * the screen change the tab instead (App).
+ */
+export function MonthHeader({
+  month,
+  onChange,
+  children,
+}: {
+  month: MonthKey;
+  onChange: (month: MonthKey) => void;
+  children?: ComponentChildren;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = useState(false);
+  const firstYear = useFirstRecordYear();
+  const go = (next: MonthKey) => {
+    if (next === month) return;
+    onChange(next);
+    slideIn(ref.current?.closest('.page'), next > month ? 'right' : 'left');
+  };
+  useSwipe(ref, {
+    onForward: () => go(addMonths(month, 1)),
+    onBack: () => go(addMonths(month, -1)),
+  });
+  return (
+    <div class="month-head" ref={ref}>
+      <MonthSwitcher month={month} onChange={go} onPick={() => setPicking(true)} />
+      {picking && (
+        <MonthWheelSheet
+          value={month}
+          firstYear={firstYear}
+          onPick={(m) => {
+            go(m);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+      {children}
     </div>
   );
 }
@@ -213,16 +272,8 @@ export function HomeScreen({
     ]);
     return { records, accounts, categories };
   }, [month]);
-  const [sheet, setSheet] = useState<
-    { kind: 'filter' } | { kind: 'day'; day: string } | { kind: 'month' } | null
-  >(null);
-  const firstYear = useLiveQuery(
-    () =>
-      db.records
-        .orderBy('dateTime')
-        .first()
-        .then((r) => (r ? new Date(r.dateTime).getFullYear() : undefined)),
-    [],
+  const [sheet, setSheet] = useState<{ kind: 'filter' } | { kind: 'day'; day: string } | null>(
+    null,
   );
 
   if (!data) return <div class="page" />;
@@ -239,49 +290,35 @@ export function HomeScreen({
 
   return (
     <div class="page">
-      <MonthSwitcher
-        month={month}
-        onChange={(m) => (homeMonth.value = m)}
-        onPick={() => setSheet({ kind: 'month' })}
-      />
-      {sheet?.kind === 'month' && (
-        <MonthWheelSheet
-          value={month}
-          firstYear={firstYear}
-          onPick={(m) => {
-            homeMonth.value = m;
-            setSheet(null);
-          }}
-          onClose={() => setSheet(null)}
+      <MonthHeader month={month} onChange={(m) => (homeMonth.value = m)}>
+        <div class="filter-row">
+          <button type="button" class="filter-chip" onClick={() => setSheet({ kind: 'filter' })}>
+            {filterAccount?.name ?? 'All accounts'}
+            <Icon name="chevronDown" size={16} strokeWidth={2} />
+          </button>
+        </div>
+        <TotalsStrip
+          cells={[
+            {
+              label: 'Income',
+              value: (
+                <Amount
+                  display={{ text: formatMoney(t.income, { plusSign: true }), tone: 'positive' }}
+                />
+              ),
+            },
+            {
+              label: 'Expense',
+              value: <Amount display={{ text: formatMoney(-t.expense), tone: 'negative' }} />,
+            },
+            { label: 'Net', value: <Balance paise={t.net} class="double" /> },
+          ]}
         />
-      )}
-      <div class="filter-row">
-        <button type="button" class="filter-chip" onClick={() => setSheet({ kind: 'filter' })}>
-          {filterAccount?.name ?? 'All accounts'}
-          <Icon name="chevronDown" size={16} strokeWidth={2} />
-        </button>
-      </div>
-      <TotalsStrip
-        cells={[
-          {
-            label: 'Income',
-            value: (
-              <Amount
-                display={{ text: formatMoney(t.income, { plusSign: true }), tone: 'positive' }}
-              />
-            ),
-          },
-          {
-            label: 'Expense',
-            value: <Amount display={{ text: formatMoney(-t.expense), tone: 'negative' }} />,
-          },
-          { label: 'Net', value: <Balance paise={t.net} class="double" /> },
-        ]}
-      />
-      <p class="caption">
-        Transfers not counted in income or expense
-        {groups.length > 0 ? ' · long-press or right-click a day to add a record on it' : ''}
-      </p>
+        <p class="caption">
+          Transfers not counted in income or expense
+          {groups.length > 0 ? ' · long-press or right-click a day to add a record on it' : ''}
+        </p>
+      </MonthHeader>
 
       {groups.length === 0 && (
         <p class="note-italic empty-note">

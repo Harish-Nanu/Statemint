@@ -11,7 +11,7 @@ import { budgetsMonth } from '../state/budgets';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
 import { BudgetEditor } from './BudgetSheets';
-import { MonthSwitcher, TotalsStrip } from './HomeScreen';
+import { MonthHeader, TotalsStrip } from './HomeScreen';
 
 /** Bar for spent of limit: dark green, red when over (plan M4-4). */
 export function BudgetBar({
@@ -102,12 +102,13 @@ export function BudgetsScreen({ selectedId }: { selectedId: string | undefined }
 
   return (
     <div class="page">
-      <MonthSwitcher month={month} onChange={(m) => (budgetsMonth.value = m)} />
-      <TotalsStrip cells={budgetCells(o.totals.limit, o.totals.spent)} />
-      <p class="caption">
-        {monthStatus(month)} · expense records only, from all accounts
-        {rollover ? ' · roll over is on' : ''}
-      </p>
+      <MonthHeader month={month} onChange={(m) => (budgetsMonth.value = m)}>
+        <TotalsStrip cells={budgetCells(o.totals.limit, o.totals.spent)} />
+        <p class="caption">
+          {monthStatus(month)} · expense records only, from all accounts
+          {rollover ? ' · roll over is on' : ''}
+        </p>
+      </MonthHeader>
 
       {o.spentWithout.length > 0 && (
         <>

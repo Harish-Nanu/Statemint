@@ -200,11 +200,19 @@ export function summarizeFile(
   };
 }
 
-/** What happens to an account name in the file. */
-export type AccountChoice = { kind: 'new'; type: AccountType } | { kind: 'existing'; id: string };
+/** Name, icon and color picked for an account or category the import creates. */
+export interface NewLook {
+  name: string;
+  icon: string;
+  color: string;
+}
+
+/** What happens to an account name in the file; `look` is set once the user edits it. */
+export type AccountChoice =
+  { kind: 'new'; type: AccountType; look?: NewLook } | { kind: 'existing'; id: string };
 
 /** What happens to a category name in the file (plan M5-13). */
-export type CategoryChoice = { kind: 'new' } | { kind: 'existing'; id: string };
+export type CategoryChoice = { kind: 'new'; look?: NewLook } | { kind: 'existing'; id: string };
 
 export interface ImportChoices {
   accounts: Map<string, AccountChoice>;
@@ -239,16 +247,22 @@ export function defaultChoices(summary: FileSummary): ImportChoices {
 
 /**
  * Memory after an import is saved: names matched to an existing item remember it;
- * names created new forget any old match, since the same name is found next time.
+ * names created new forget any old match, since the same name is found next time,
+ * unless the new item was renamed: `created` (key -> id) remembers those.
  */
-export function rememberChoices(memory: ImportMemory, choices: ImportChoices): ImportMemory {
+export function rememberChoices(
+  memory: ImportMemory,
+  choices: ImportChoices,
+  created: ReadonlyMap<string, string> = new Map(),
+): ImportMemory {
   const update = (
     old: Record<string, string>,
     picked: Map<string, AccountChoice | CategoryChoice>,
   ): Record<string, string> => {
     const next = new Map(Object.entries(old));
     for (const [key, choice] of picked) {
-      if (choice.kind === 'existing') next.set(key, choice.id);
+      const id = choice.kind === 'existing' ? choice.id : created.get(key);
+      if (id) next.set(key, id);
       else next.delete(key);
     }
     return Object.fromEntries(next);

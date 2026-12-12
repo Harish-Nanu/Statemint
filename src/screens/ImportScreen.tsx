@@ -6,6 +6,8 @@ import { db } from '../db/database';
 import { getSettings } from '../db/settings';
 import {
   NEW_CATEGORY_LOOK,
+  newAccountLook,
+  newCategoryLook,
   previewImport,
   runImport,
   type ImportPreview,
@@ -21,6 +23,7 @@ import {
   type FileCategory,
   type FileSummary,
   type ImportChoices,
+  type NewLook,
 } from '../domain/importMatch';
 import { formatMoney, recordAmountDisplay } from '../domain/money';
 import { CSV_COLUMNS, ImportFileError, readMyMoneyCsv, type ReadResult } from '../domain/mymoney';
@@ -29,7 +32,8 @@ import { ACCOUNT_TYPES, type Account, type Category, type CategoryKind } from '.
 import { useBackHandler } from '../state/back';
 import { navigate } from '../state/router';
 import { Icon } from '../ui/Icon';
-import { DEFAULT_ACCOUNT_ICON } from '../ui/icons';
+import { ACCOUNT_ICONS, CATEGORY_ICONS } from '../ui/icons';
+import { ColorPicker, IconPicker } from '../ui/Pickers';
 import { Amount, Balance } from '../ui/Money';
 import { Sheet } from '../ui/Sheet';
 
@@ -370,6 +374,7 @@ function AccountsStep({
   onNext: () => void;
 }) {
   const [open, setOpen] = useState<FileAccount | null>(null);
+  const [editing, setEditing] = useState<FileAccount | null>(null);
   const byId = new Map(loaded.accounts.map((a) => [a.id, a]));
 
   return (
@@ -387,6 +392,10 @@ function AccountsStep({
           {loaded.summary.accounts.map((a) => {
             const choice = choices.accounts.get(a.key);
             const picked = choice?.kind === 'existing' ? byId.get(choice.id) : undefined;
+            const newLook =
+              choice?.kind === 'new'
+                ? (choice.look ?? newAccountLook(a.name, choice.type))
+                : newAccountLook(a.name, 'bank');
             return (
               <div key={a.key} class="match">
                 <div class="match__top">
@@ -402,31 +411,44 @@ function AccountsStep({
                     <Found label="As last import" />
                   ) : null}
                 </div>
-                <button type="button" class="pick-box" onClick={() => setOpen(a)}>
-                  {choice?.kind === 'new' ? (
-                    <>
-                      <Icon name={DEFAULT_ACCOUNT_ICON[choice.type]} size={18} />
-                      <span class="pick-box__text">Create “{a.name}”</span>
-                      <span class="caption">{ACCOUNT_TYPE_LABELS[choice.type]}</span>
-                    </>
-                  ) : picked ? (
-                    <>
-                      <Icon name={picked.icon} size={18} color={picked.color} />
-                      <span class="pick-box__text">
-                        {picked.name}
-                        {picked.archived && <span class="caption"> · archived</span>}
-                      </span>
-                      <Balance paise={picked.balance} class="amount--small" />
-                    </>
-                  ) : null}
-                  <Icon name="chevronDown" size={16} color="var(--muted)" />
-                </button>
+                <div class="pick-line">
+                  <button type="button" class="pick-box" onClick={() => setOpen(a)}>
+                    {choice?.kind === 'new' ? (
+                      <>
+                        <Icon name={newLook.icon} size={18} color={newLook.color} />
+                        <span class="pick-box__text">Create “{newLook.name}”</span>
+                        <span class="caption">{ACCOUNT_TYPE_LABELS[choice.type]}</span>
+                      </>
+                    ) : picked ? (
+                      <>
+                        <Icon name={picked.icon} size={18} color={picked.color} />
+                        <span class="pick-box__text">
+                          {picked.name}
+                          {picked.archived && <span class="caption"> · archived</span>}
+                        </span>
+                        <Balance paise={picked.balance} class="amount--small" />
+                      </>
+                    ) : null}
+                    <Icon name="chevronDown" size={16} color="var(--muted)" />
+                  </button>
+                  {choice?.kind === 'new' && (
+                    <button
+                      type="button"
+                      class="icon-btn icon-btn--ring"
+                      aria-label={`Edit the new account “${newLook.name}”`}
+                      onClick={() => setEditing(a)}
+                    >
+                      <Icon name="more" size={20} strokeWidth={3} />
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
         </div>
         <p class="caption">
-          A new account starts at ₹0.00; its balance comes from the imported records.
+          A new account starts at ₹0.00; its balance comes from the imported records. Tap ⋯ next to
+          one to change its name, icon or color.
         </p>
       </div>
       {open && (
@@ -437,13 +459,106 @@ function AccountsStep({
             (a) => !a.archived || a.id === open.found?.id || a.id === open.remembered?.id,
           )}
           onPick={(choice) => {
-            onChoose(open.key, choice);
+            // Changing the type of a new account keeps a name and look already edited.
+            const before = choices.accounts.get(open.key);
+            onChoose(
+              open.key,
+              choice.kind === 'new' && before?.kind === 'new' && before.look
+                ? { ...choice, look: before.look }
+                : choice,
+            );
             setOpen(null);
           }}
           onClose={() => setOpen(null)}
         />
       )}
+      {editing &&
+        (() => {
+          const choice = choices.accounts.get(editing.key);
+          if (choice?.kind !== 'new') return null;
+          return (
+            <NewLookSheet
+              title="New account"
+              look={choice.look ?? newAccountLook(editing.name, choice.type)}
+              icons={Object.keys(ACCOUNT_ICONS)}
+              columns={8}
+              account
+              onSave={(look) => {
+                onChoose(editing.key, { ...choice, look });
+                setEditing(null);
+              }}
+              onClose={() => setEditing(null)}
+            />
+          );
+        })()}
     </div>
+  );
+}
+
+/** Name, icon and color of an account or category the import will create (the ⋯ button). */
+function NewLookSheet({
+  title,
+  look,
+  icons,
+  columns,
+  account = false,
+  onSave,
+  onClose,
+}: {
+  title: string;
+  look: NewLook;
+  icons: string[];
+  columns: number;
+  account?: boolean;
+  onSave: (look: NewLook) => void;
+  onClose: () => void;
+}) {
+  const [form, setForm] = useState(look);
+  const name = form.name.trim();
+  const error =
+    name === ''
+      ? 'Give it a name.'
+      : account && name.includes('->')
+        ? 'The name cannot contain "->"; CSV export uses it for transfers.'
+        : null;
+  return (
+    <Sheet title={title} onClose={onClose}>
+      <div class="field">
+        <label class="field__label" for="new-look-name">
+          Name
+        </label>
+        <input
+          id="new-look-name"
+          class="input-line"
+          value={form.name}
+          autoComplete="off"
+          onInput={(e) => setForm({ ...form, name: e.currentTarget.value })}
+        />
+        {error && (
+          <p class="error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <IconPicker
+        icons={icons}
+        value={form.icon}
+        color={form.color}
+        columns={columns}
+        onChange={(icon) => setForm({ ...form, icon })}
+      />
+      <ColorPicker value={form.color} onChange={(color) => setForm({ ...form, color })} />
+      <div class="sheet__actions">
+        <button
+          type="button"
+          class="btn btn--primary"
+          disabled={error !== null}
+          onClick={() => onSave({ ...form, name })}
+        >
+          Done
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -526,6 +641,7 @@ function CategoriesStep({
   onNext: () => void;
 }) {
   const [open, setOpen] = useState<FileCategory | null>(null);
+  const [editing, setEditing] = useState<FileCategory | null>(null);
   const byId = new Map(loaded.categories.map((c) => [c.id, c]));
   // A found name goes in the choice lists too when an earlier import matched it elsewhere.
   const needsChoice = (c: FileCategory) =>
@@ -537,6 +653,7 @@ function CategoriesStep({
   const row = (c: FileCategory) => {
     const choice = choices.categories.get(c.key);
     const isNew = !choice || choice.kind === 'new';
+    const newLook = (choice?.kind === 'new' ? choice.look : undefined) ?? newCategoryLook(c.name);
     // The same name, else the closest one: the first pill.
     const closest = c.found ?? c.suggestion;
     const usesClosest = choice?.kind === 'existing' && choice.id === closest?.id;
@@ -565,10 +682,24 @@ function CategoriesStep({
               type="button"
               class={`pill${isNew ? ' pill--on' : ''}`}
               aria-pressed={isNew}
-              onClick={() => onChoose(c.key, { kind: 'new' })}
+              onClick={() => onChoose(c.key, choice?.kind === 'new' ? choice : { kind: 'new' })}
             >
-              <Icon name="plus" size={14} strokeWidth={2.2} />
-              Create “{c.name}”
+              {choice?.kind === 'new' && choice.look ? (
+                <Icon name={newLook.icon} size={16} />
+              ) : (
+                <Icon name="plus" size={14} strokeWidth={2.2} />
+              )}
+              Create “{newLook.name}”
+            </button>
+          )}
+          {!c.found && isNew && (
+            <button
+              type="button"
+              class="pill pill--icon"
+              aria-label={`Edit the new category “${newLook.name}”`}
+              onClick={() => setEditing(c)}
+            >
+              <Icon name="more" size={18} strokeWidth={3} />
             </button>
           )}
           <button
@@ -643,8 +774,8 @@ function CategoriesStep({
           <p class="caption">The file has only transfers, so no categories are needed.</p>
         )}
         <p class="caption">
-          New categories get the Other icon in slate; you can change them later in Settings ›
-          Categories.
+          New categories get the Other icon in slate; tap ⋯ next to one to change its name, icon or
+          color.
         </p>
       </div>
       {open && (
@@ -678,6 +809,24 @@ function CategoriesStep({
               })}
           </div>
         </Sheet>
+      )}
+      {editing && (
+        <NewLookSheet
+          title={`New ${editing.kind} category`}
+          look={(() => {
+            const choice = choices.categories.get(editing.key);
+            return (
+              (choice?.kind === 'new' ? choice.look : undefined) ?? newCategoryLook(editing.name)
+            );
+          })()}
+          icons={Object.keys(CATEGORY_ICONS)}
+          columns={7}
+          onSave={(look) => {
+            onChoose(editing.key, { kind: 'new', look });
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
       )}
     </div>
   );

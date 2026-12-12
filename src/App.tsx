@@ -1,9 +1,10 @@
 import type { ComponentChild } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { CategoryKind } from './domain/types';
-import { route, routeParts } from './state/router';
+import { navigate, route, routeParts } from './state/router';
 import { RAIL_QUERY, useMediaQuery, WIDE_QUERY } from './state/media';
-import { Nav, type Tab } from './ui/Nav';
+import { Nav, TAB_ORDER, type Tab } from './ui/Nav';
+import { slideIn, useSwipe } from './ui/swipe';
 import { AccountForm } from './screens/AccountForm';
 import { AccountLedger } from './screens/AccountLedger';
 import { AccountsScreen } from './screens/AccountsScreen';
@@ -165,6 +166,24 @@ export function App() {
 
   // On phones a form takes the whole screen, so the tab bar is hidden.
   const hideNav = !wide && isForm;
+
+  // Phones: a sideways swipe on a tab's main screen moves to the next or previous
+  // tab (right to left is forward). The month header handles its own swipes, and
+  // nothing moves while a list is being reordered.
+  const main = useRef<HTMLElement>(null);
+  const toTab = (step: 1 | -1) => {
+    if (document.querySelector('.reorder-list')) return;
+    const next = TAB_ORDER[TAB_ORDER.indexOf(tab) + step];
+    if (!next) return;
+    navigate(`/${next}`);
+    slideIn(main.current, step === 1 ? 'right' : 'left');
+  };
+  useSwipe(main, {
+    onForward: () => toTab(1),
+    onBack: () => toTab(-1),
+    skip: '.month-head',
+    enabled: !isForm && second === undefined && (!wide || rail),
+  });
   const shell = rail
     ? 'shell shell--wide shell--rail'
     : wide
@@ -175,7 +194,9 @@ export function App() {
   return (
     <div class={shell}>
       {!hideNav && <Nav active={tab} variant={rail ? 'rail' : wide ? 'sidebar' : 'tabs'} />}
-      <main class="shell__main">{content}</main>
+      <main class="shell__main" ref={main}>
+        {content}
+      </main>
     </div>
   );
 }

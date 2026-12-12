@@ -321,12 +321,18 @@ a {
   justify-content: space-between;
   align-items: baseline;
   margin: 0;
-  padding: 16px 0 6px;
+  padding: 16px 0 8px;
   border-bottom: 1px solid var(--ink);
 }
 
 .section-head {
   padding-top: 24px;
+}
+
+/* The words under a group heading when it has no rows. */
+.group-empty {
+  padding: 14px 0 6px;
+  line-height: 1.5;
 }
 
 .group-head__total {
@@ -2095,6 +2101,22 @@ a.budget-row:hover,
   gap: 10px;
   text-align: left;
   cursor: pointer;
+}
+
+/* A choice box with the ⋯ (edit the new item) button beside it. */
+.pick-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick-line .pick-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.pill--icon {
+  padding: 0 10px;
 }
 
 .pick-box__text {

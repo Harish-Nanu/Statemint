@@ -9,6 +9,9 @@ const TABS: readonly { tab: Tab; label: string; icon: string }[] = [
   { tab: 'settings', label: 'Settings', icon: 'sliders' },
 ];
 
+/** The tabs from left to right, as swiping moves through them. */
+export const TAB_ORDER: readonly Tab[] = TABS.map((t) => t.tab);
+
 const NAV_CLASS = { tabs: 'tabbar', sidebar: 'sidenav', rail: 'rail' } as const;
 
 /** Bottom bar on phones, a rail of icons on phones held sideways, a sidebar on wide screens. */

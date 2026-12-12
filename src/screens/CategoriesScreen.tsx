@@ -171,10 +171,12 @@ export function CategoriesScreen({ kind, onKind, selectedId, wide }: Props) {
             <span class="eyebrow">Under More</span>
             <span class="caption">{grid.more.length}</span>
           </div>
-          {grid.more.length === 0 && <p class="caption">None. Use To More to move one here.</p>}
+          {grid.more.length === 0 && (
+            <p class="caption group-empty">None. Use "To More" to move one here.</p>
+          )}
           {grid.more.length > 0 && !grid.more.some((c) => canMoveToGrid(list, c.id)) && (
             <p class="caption caption--spaced">
-              The grid is full. Move one To More to free a place, then any of these can take it.
+              The grid is full. Move one "To More" to free a place, then any of these can take it.
             </p>
           )}
           {grid.more.map((c) => (

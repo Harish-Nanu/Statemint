@@ -6,9 +6,10 @@ import {
   totalEffect,
   type FileSummary,
   type ImportChoices,
+  type NewLook,
   type RecordDraft,
 } from '../domain/importMatch';
-import type { ImportRow, RowProblem } from '../domain/mymoney';
+import { TRANSFER_ARROW, type ImportRow, type RowProblem } from '../domain/mymoney';
 import type {
   Account,
   AccountType,
@@ -35,6 +36,16 @@ const NEW_ACCOUNT_COLOR: Partial<Record<AccountType, string>> = {
   savings: '#0F766E',
 };
 
+/** How a new account looks unless the user edits it: the type's icon and color. */
+export function newAccountLook(name: string, type: AccountType): NewLook {
+  return { name, icon: DEFAULT_ACCOUNT_ICON[type], color: NEW_ACCOUNT_COLOR[type] ?? '#0F766E' };
+}
+
+/** How a new category looks unless the user edits it: the Other icon in slate. */
+export function newCategoryLook(name: string): NewLook {
+  return { name, icon: NEW_CATEGORY_LOOK.icon, color: NEW_CATEGORY_LOOK.color };
+}
+
 export interface BalanceAfter {
   id: string;
   name: string;
@@ -51,8 +62,8 @@ export interface ImportPreview {
   duplicates: number;
   /** Rows skipped because of the choices, e.g. a transfer now between one account. */
   problems: RowProblem[];
-  newAccounts: { key: string; name: string; type: AccountType }[];
-  newCategories: { key: string; name: string; kind: CategoryKind }[];
+  newAccounts: { key: string; name: string; type: AccountType; icon: string; color: string }[];
+  newCategories: { key: string; name: string; kind: CategoryKind; icon: string; color: string }[];
   balances: BalanceAfter[];
 }
 
@@ -82,15 +93,17 @@ async function buildPreview(
 
   const newAccounts = summary.accounts.flatMap((a) => {
     const choice = choices.accounts.get(a.key);
-    return choice?.kind === 'new' && used.has(NEW_REF + a.key)
-      ? [{ key: a.key, name: a.name, type: choice.type }]
-      : [];
+    if (choice?.kind !== 'new' || !used.has(NEW_REF + a.key)) return [];
+    const look = choice.look ?? newAccountLook(a.name, choice.type);
+    return [{ key: a.key, type: choice.type, ...look, name: look.name.trim() }];
   });
-  const newCategories = summary.categories.flatMap((c) =>
-    choices.categories.get(c.key)?.kind === 'new' && used.has(NEW_REF + c.key)
-      ? [{ key: c.key, name: c.name, kind: c.kind }]
-      : [],
-  );
+  const newCategories = summary.categories.flatMap((c) => {
+    const choice = choices.categories.get(c.key);
+    if (choice && choice.kind !== 'new') return [];
+    if (!used.has(NEW_REF + c.key)) return [];
+    const look = choice?.look ?? newCategoryLook(c.name);
+    return [{ key: c.key, kind: c.kind, ...look, name: look.name.trim() }];
+  });
 
   const effect = totalEffect(kept);
   const balances: BalanceAfter[] = [];
@@ -133,6 +146,13 @@ export async function previewImport(
   );
 }
 
+/** A new account or category needs a name; an account's cannot hold the transfer arrow. */
+function checkNewName(name: string, account: boolean): void {
+  if (name === '') throw invalid('A new account or category has no name');
+  if (account && name.includes(TRANSFER_ARROW))
+    throw invalid(`An account name contains "${TRANSFER_ARROW}"`);
+}
+
 export interface ImportResult {
   added: number;
   duplicates: number;
@@ -167,6 +187,8 @@ export async function runImport(
     }
 
     const preview = await buildPreview(db, rows, summary, choices);
+    for (const a of preview.newAccounts) checkNewName(a.name, true);
+    for (const c of preview.newCategories) checkNewName(c.name, false);
     const updatedAt = nowUtc();
     const ids = new Map<string, string>();
 
@@ -177,13 +199,13 @@ export async function runImport(
       ids.set(NEW_REF + a.key, id);
       return {
         id,
-        name: a.name.trim(),
+        name: a.name,
         type: a.type,
         currency: 'INR',
         openingBalance: 0,
         balance: 0,
-        icon: DEFAULT_ACCOUNT_ICON[a.type],
-        color: NEW_ACCOUNT_COLOR[a.type] ?? '#0F766E',
+        icon: a.icon,
+        color: a.color,
         order: ++accountOrder,
         archived: false,
         updatedAt,
@@ -199,9 +221,9 @@ export async function runImport(
       return {
         id,
         kind: c.kind,
-        name: c.name.trim(),
-        icon: NEW_CATEGORY_LOOK.icon,
-        color: NEW_CATEGORY_LOOK.color,
+        name: c.name,
+        icon: c.icon,
+        color: c.color,
         order: ++order[c.kind],
         archived: false,
         // Cleared below for those the full grid cannot show (plan M3-25).
@@ -240,7 +262,16 @@ export async function runImport(
 
     // Next time, the same names start on today's choices (plan M5-17).
     const { importMemory } = await getSettings(db);
-    await setSetting(db, 'importMemory', rememberChoices(importMemory, choices));
+    // A renamed new item is no longer found by the file's name, so remember it.
+    const created = new Map<string, string>();
+    const fileName = new Map(
+      [...summary.accounts, ...summary.categories].map((x) => [x.key, x.name.trim()]),
+    );
+    for (const x of [...preview.newAccounts, ...preview.newCategories]) {
+      const id = ids.get(NEW_REF + x.key);
+      if (id && x.name !== fileName.get(x.key)) created.set(x.key, id);
+    }
+    await setSetting(db, 'importMemory', rememberChoices(importMemory, choices, created));
 
     return {
       added: records.length,
