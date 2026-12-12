@@ -106,6 +106,7 @@ export function App() {
   useEffect(() => {
     if (redirect) location.replace(`#${redirect}`);
   }, [redirect]);
+  const shown = !!boot && !redirect;
 
   let content: ComponentChild;
   let isForm = false;
@@ -243,7 +244,9 @@ export function App() {
     onForward: () => toTab(1),
     onBack: () => toTab(-1),
     skip: '.month-head',
-    enabled: !isForm && second === undefined && (!wide || rail),
+    // Off until the tabs are on screen: the hook attaches to <main> when this turns
+    // on, and before the first-run check is done there is no <main> to attach to.
+    enabled: shown && first !== 'welcome' && !isForm && second === undefined && (!wide || rail),
   });
   const shell = rail
     ? 'shell shell--wide shell--rail'
@@ -252,7 +255,7 @@ export function App() {
       : hideNav
         ? 'shell shell--form'
         : 'shell';
-  if (!boot || redirect) return <div class="shell" />;
+  if (!shown) return <div class="shell" />;
   if (first === 'welcome') {
     return <main class="shell__main">{second ? <FirstAccountScreen /> : <WelcomeScreen />}</main>;
   }
