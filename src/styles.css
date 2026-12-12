@@ -2331,7 +2331,11 @@ a.budget-row:hover,
 .month-switch__pick {
   border: 0;
   background: none;
-  padding: 4px 6px;
+  /* The serif sits high in its line (room for descenders below), so the box gets
+     its padding on top only, with a slightly tighter line: equal space above and
+     below the letters, same height as before. */
+  line-height: 0.9;
+  padding: 0.264em 6px 0;
   border-radius: 8px;
   font: inherit;
   letter-spacing: inherit;
@@ -2744,4 +2748,11 @@ button.row:active,
 
 .help__a {
   margin: 0 0 16px;
+}
+
+/* A ledger day can be long-pressed (plan M3-13): no text selection or link menu. */
+.ledger-group {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { db } from '../db/database';
 import { listAccounts } from '../db/accounts';
@@ -17,6 +18,7 @@ import type { MoneyRecord } from '../domain/types';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { AddButton } from '../ui/AddButton';
+import { DaySheet, useLongPress } from '../ui/dayMenu';
 import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { MonthHeader, TotalsStrip } from './HomeScreen';
@@ -24,6 +26,7 @@ import { MonthHeader, TotalsStrip } from './HomeScreen';
 /** Tapping an account: its records month by month, with the balance after each (plan M3-8, 7b). */
 export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
   const [wanted, setMonth] = useState(monthKeyOf(new Date()));
+  const [dayMenu, setDayMenu] = useState<string | null>(null);
   const data = useLiveQuery(async () => {
     const { start } = utcRangeOfMonth(wanted);
     const [accounts, categories, records] = await Promise.all([
@@ -97,7 +100,12 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
             },
           ]}
         />
-        <p class="caption">Right column: balance after each record</p>
+        <p class="caption">
+          Right column: balance after each record
+          {ledger.records.length > 0
+            ? ' · long-press or right-click a day to add a record on it'
+            : ''}
+        </p>
       </MonthHeader>
 
       {ledger.records.length === 0 && (
@@ -105,7 +113,7 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
       )}
 
       {groupByDay(ledger.records).map((g) => (
-        <section key={g.day}>
+        <LedgerDay key={g.day} day={g.day} onDayMenu={setDayMenu}>
           <h2 class="ledger-day eyebrow">{receiptHeading(g.day).replace(/ \d{4}$/, '')}</h2>
           {g.records.map((r) => {
             const { what, flow } = describe(r);
@@ -130,7 +138,7 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
               </a>
             );
           })}
-        </section>
+        </LedgerDay>
       ))}
 
       <div class="ledger-foot">
@@ -139,6 +147,32 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
       </div>
 
       <AddButton label="Add record" wide={wide} onClick={() => navigate(`/accounts/${id}/new`)} />
+
+      {dayMenu && (
+        <DaySheet
+          day={dayMenu}
+          onAdd={() => navigate(`/accounts/${id}/new/${dayMenu}`)}
+          onClose={() => setDayMenu(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** One day of the ledger: long-press or right-click it to add a record on that day. */
+function LedgerDay({
+  day,
+  onDayMenu,
+  children,
+}: {
+  day: string;
+  onDayMenu: (day: string) => void;
+  children: ComponentChildren;
+}) {
+  const press = useLongPress(() => onDayMenu(day));
+  return (
+    <section class="ledger-group" {...press}>
+      {children}
+    </section>
   );
 }

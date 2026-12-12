@@ -62,8 +62,9 @@ function TwoPane({
  * Routes:
  *   /home, /home/new, /home/new/YYYY-MM-DD, /home/r/:record
  *   /accounts, /accounts/new, /accounts/:id, /accounts/:id/edit,
- *   /accounts/:id/new, /accounts/:id/r/:record
- *   /budgets, /budgets/c/:category, /budgets/c/:category/r/:record
+ *   /accounts/:id/new[/:day], /accounts/:id/r/:record
+ *   /budgets, /budgets/c/:category, /budgets/c/:category/r/:record,
+ *   /budgets/c/:category/new[/:day]
  *   /settings, /settings/categories[/:id], /settings/add-another,
  *   /settings/import, /settings/export, /settings/help[/questions]
  *   /welcome, /welcome/account (first run only)
@@ -142,7 +143,14 @@ export function App() {
       editor = <AccountForm key={path} id={second} backTo={`/accounts/${second}`} />;
       isForm = true;
     } else if (second && third === 'new') {
-      editor = <RecordForm key={path} accountId={second} backTo={`/accounts/${second}`} />;
+      editor = (
+        <RecordForm
+          key={path}
+          accountId={second}
+          backTo={`/accounts/${second}`}
+          {...(fourth && DAY_RE.test(fourth) ? { date: fourth } : {})}
+        />
+      );
       isForm = true;
     } else if (second && third === 'r' && fourth) {
       editor = <RecordForm key={path} recordId={fourth} backTo={`/accounts/${second}`} />;
@@ -189,6 +197,16 @@ export function App() {
     const categoryId = second === 'c' ? third : undefined;
     if (categoryId && fourth === 'r' && fifth) {
       editor = <RecordForm key={path} recordId={fifth} backTo={`/budgets/c/${categoryId}`} />;
+      isForm = true;
+    } else if (categoryId && fourth === 'new') {
+      editor = (
+        <RecordForm
+          key={path}
+          categoryId={categoryId}
+          backTo={`/budgets/c/${categoryId}`}
+          {...(fifth && DAY_RE.test(fifth) ? { date: fifth } : {})}
+        />
+      );
       isForm = true;
     } else if (categoryId) {
       editor = <CategoryBudget key={categoryId} id={categoryId} wide={wide} />;
@@ -240,7 +258,9 @@ export function App() {
     start();
     return () => cancelAnimationFrame(wait);
   }, [path]);
-  useSwipe(main, {
+  // The whole shell listens, so a swipe along the tab bar changes tabs too.
+  const shellRef = useRef<HTMLDivElement>(null);
+  useSwipe(shellRef, {
     onForward: () => toTab(1),
     onBack: () => toTab(-1),
     skip: '.month-head',
@@ -260,7 +280,7 @@ export function App() {
     return <main class="shell__main">{second ? <FirstAccountScreen /> : <WelcomeScreen />}</main>;
   }
   return (
-    <div class={shell}>
+    <div class={shell} ref={shellRef}>
       {!hideNav && <Nav active={tab} variant={rail ? 'rail' : wide ? 'sidebar' : 'tabs'} />}
       <main class="shell__main" ref={main}>
         {content}

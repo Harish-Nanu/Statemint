@@ -49,6 +49,8 @@ export interface RecordFormProps {
   date?: string;
   /** New record with this account already picked (from an account's page). */
   accountId?: string;
+  /** New expense with this category already picked (from a category's budget). */
+  categoryId?: string;
   /** Route to return to after Save, Delete or Back. */
   backTo: string;
 }
@@ -75,7 +77,7 @@ function newDraft(accounts: Account[], settings: SettingsValues, props: RecordFo
   return {
     type: 'expense',
     amount: '',
-    categoryId: null,
+    categoryId: props.categoryId ?? null,
     accountId,
     toAccountId: null,
     date: props.date ?? now.date,

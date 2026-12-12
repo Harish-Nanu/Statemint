@@ -12,7 +12,6 @@ import {
   addMonths,
   monthName,
   receiptHeading,
-  shortDate,
   toLocalInputs,
   utcRangeOfMonth,
 } from '../domain/time';
@@ -21,13 +20,12 @@ import { homeAccountId, homeMonth } from '../state/home';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { AddButton } from '../ui/AddButton';
+import { DaySheet, useLongPress } from '../ui/dayMenu';
 import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { MonthWheelSheet } from '../ui/MonthWheel';
 import { Sheet } from '../ui/Sheet';
 import { fromHereDown, slideIn, useSwipe } from '../ui/swipe';
-
-const LONG_PRESS_MS = 550;
 
 export function MonthSwitcher({
   month,
@@ -179,50 +177,6 @@ export function TotalsStrip({ cells }: { cells: { label: string; value: Componen
       ))}
     </div>
   );
-}
-
-/** Long-press (touch) or right-click / context-menu key (Windows) on a day (plan M3-13, M3-20). */
-function useLongPress(onLongPress: () => void) {
-  const timer = useRef<number | null>(null);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const fired = useRef(false);
-  const cancel = () => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-  };
-  return {
-    onPointerDown: (e: PointerEvent) => {
-      if (e.pointerType === 'mouse') return; // mouse uses right-click
-      fired.current = false;
-      start.current = { x: e.clientX, y: e.clientY };
-      cancel();
-      timer.current = window.setTimeout(() => {
-        fired.current = true;
-        onLongPress();
-      }, LONG_PRESS_MS);
-    },
-    onPointerMove: (e: PointerEvent) => {
-      const s = start.current;
-      if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) cancel();
-    },
-    onPointerUp: cancel,
-    onPointerCancel: cancel,
-    onPointerLeave: cancel,
-    onContextMenu: (e: Event) => {
-      e.preventDefault();
-      cancel();
-      if (!fired.current) onLongPress();
-      fired.current = true;
-    },
-    onClickCapture: (e: Event) => {
-      // The tap that ends a long-press must not also open a record.
-      if (fired.current) {
-        e.preventDefault();
-        e.stopPropagation();
-        fired.current = false;
-      }
-    },
-  };
 }
 
 function Receipt({
@@ -406,24 +360,11 @@ export function HomeScreen({
       )}
 
       {sheet?.kind === 'day' && (
-        <Sheet title={shortDate(sheet.day)} onClose={() => setSheet(null)}>
-          <div class="sheet__actions">
-            <button
-              type="button"
-              class="btn btn--primary"
-              onClick={() => navigate(`/home/new/${sheet.day}`)}
-            >
-              <Icon name="plus" size={18} strokeWidth={2.2} />
-              Add record on this date
-            </button>
-            <p class="caption caption--center">
-              The time is set to now; you can change it in the form.
-            </p>
-            <button type="button" class="btn btn--outline" onClick={() => setSheet(null)}>
-              Cancel
-            </button>
-          </div>
-        </Sheet>
+        <DaySheet
+          day={sheet.day}
+          onAdd={() => navigate(`/home/new/${sheet.day}`)}
+          onClose={() => setSheet(null)}
+        />
       )}
     </div>
   );

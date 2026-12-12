@@ -14,10 +14,12 @@ import {
   toLocalInputs,
   utcRangeOfMonth,
 } from '../domain/time';
-import type { Paise } from '../domain/types';
+import type { MoneyRecord, Paise } from '../domain/types';
 import { budgetsMonth } from '../state/budgets';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
+import { AddButton } from '../ui/AddButton';
+import { DaySheet, useLongPress } from '../ui/dayMenu';
 import { Icon } from '../ui/Icon';
 import { Amount } from '../ui/Money';
 import { BudgetEditor } from './BudgetSheets';
@@ -90,6 +92,7 @@ export function CategoryBudget({ id, wide }: { id: string; wide: boolean }) {
   }, [id, wanted]);
   const [open, setOpen] = useState({ spent: false, left: false });
   const [editing, setEditing] = useState(false);
+  const [dayMenu, setDayMenu] = useState<string | null>(null);
 
   if (!data) return <div class="page" />;
   // The month on screen is the one the data was loaded for; until the next month's
@@ -227,24 +230,13 @@ export function CategoryBudget({ id, wide }: { id: string; wide: boolean }) {
             </h2>
             <div class="receipt__rule" />
             {records.map((r) => (
-              <a key={r.id} href={`#/budgets/c/${id}/r/${r.id}`} class="receipt__line">
-                <span class="receipt__main">
-                  <span class="receipt__time">{toLocalInputs(r.dateTime).time}</span>
-                  <span class="receipt__what">
-                    {receiptHeading(localDayKey(r.dateTime))
-                      .replace(/ \d{4}$/, '')
-                      .replace(' · ', ' ')}
-                  </span>
-                  <Amount
-                    display={{ text: formatMoney(-r.amount), tone: 'negative' }}
-                    class="receipt__amt"
-                  />
-                </span>
-                <span class="receipt__sub">
-                  {accountName.get(r.accountId) ?? '?'}
-                  {r.note ? ` · ${r.note}` : ''}
-                </span>
-              </a>
+              <BudgetLine
+                key={r.id}
+                record={r}
+                categoryId={id}
+                accountName={accountName.get(r.accountId) ?? '?'}
+                onDayMenu={setDayMenu}
+              />
             ))}
             <div class="receipt__rule" />
             <div class="receipt__net">
@@ -257,12 +249,57 @@ export function CategoryBudget({ id, wide }: { id: string; wide: boolean }) {
       )}
       <p class="caption caption--spaced">
         {budget && (days?.spent || days?.left) ? 'Tap Spent or Left to see it per day. ' : ''}
-        Tap a line to edit the record. Only expense records count.
+        Tap a line to edit the record; long-press or right-click it to add a record on its date.
+        Only expense records count.
       </p>
+
+      <AddButton label="Add record" wide={wide} onClick={() => navigate(`/budgets/c/${id}/new`)} />
 
       {editing && (
         <BudgetEditor category={category} month={month} onClose={() => setEditing(false)} />
       )}
+      {dayMenu && (
+        <DaySheet
+          day={dayMenu}
+          onAdd={() => navigate(`/budgets/c/${id}/new/${dayMenu}`)}
+          onClose={() => setDayMenu(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** One record of the month: tap to edit; long-press or right-click to add one on its day. */
+function BudgetLine({
+  record,
+  categoryId,
+  accountName,
+  onDayMenu,
+}: {
+  record: MoneyRecord;
+  categoryId: string;
+  accountName: string;
+  onDayMenu: (day: string) => void;
+}) {
+  const press = useLongPress(() => onDayMenu(localDayKey(record.dateTime)));
+  return (
+    <a href={`#/budgets/c/${categoryId}/r/${record.id}`} class="receipt__line" {...press}>
+      <span class="receipt__main">
+        <span class="receipt__time">{toLocalInputs(record.dateTime).time}</span>
+        <span class="receipt__what">
+          {receiptHeading(localDayKey(record.dateTime))
+            .replace(/ \d{4}$/, '')
+            .replace(' · ', ' ')}
+        </span>
+        <Amount
+          display={{ text: formatMoney(-record.amount), tone: 'negative' }}
+          class="receipt__amt"
+        />
+      </span>
+      <span class="receipt__sub">
+        {accountName}
+        {record.note ? ` · ${record.note}` : ''}
+      </span>
+    </a>
   );
 }
