@@ -23,6 +23,7 @@ import { ImportScreen } from './screens/ImportScreen';
 import { RecordForm } from './screens/RecordForm';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { FirstAccountScreen, WelcomeScreen } from './screens/WelcomeScreen';
+import { HelpScreen } from './screens/HelpScreen';
 import { EmptyPane } from './screens/common';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,7 +65,7 @@ function TwoPane({
  *   /accounts/:id/new, /accounts/:id/r/:record
  *   /budgets, /budgets/c/:category, /budgets/c/:category/r/:record
  *   /settings, /settings/categories[/:id], /settings/add-another,
- *   /settings/import, /settings/export, /settings/help
+ *   /settings/import, /settings/export, /settings/help[/questions]
  *   /welcome, /welcome/account (first run only)
  */
 
@@ -178,6 +179,8 @@ export function App() {
   } else if (tab === 'settings' && second === 'export') {
     content = <ExportScreen />;
     isForm = true;
+  } else if (tab === 'settings' && second === 'help') {
+    content = <HelpScreen key={path} start={third === 'questions' ? 'questions' : 'how'} />;
   } else if (tab === 'settings') {
     content = <SettingsScreen />;
   } else {

@@ -14,7 +14,7 @@
   /* Cards and fields that sit on the paper, text on ink-filled buttons, faint lines. */
   --card: #ffffff;
   --on-ink: #ffffff;
-  --faint: var(--faint);
+  --faint: #a1a1aa;
   --neg-soft: #fef2f2;
   --bar-track: #e7e5de;
   --shadow-rgb: 24, 24, 27;
@@ -2648,4 +2648,100 @@ button.row:active,
   color: var(--ink);
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* ---------- Help (plan M6-10) ---------- */
+.help__tabs {
+  margin-top: 16px;
+}
+
+.help__steps {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.help__step {
+  display: flex;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.help__num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  border: 1px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.help__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.help__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.help__text,
+.help__a {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--soft);
+}
+
+.help__faq {
+  margin-top: 8px;
+}
+
+.help__item {
+  border-bottom: 1px solid var(--hair);
+}
+
+.help__q {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help__q > span:first-child {
+  flex: 1;
+}
+
+.help__sign {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  font-size: 20px;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.help__sign--open {
+  transform: rotate(45deg);
+}
+
+.help__a {
+  margin: 0 0 16px;
 }

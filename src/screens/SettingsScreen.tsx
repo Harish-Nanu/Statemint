@@ -100,6 +100,7 @@ function EraseSheet({ onClose }: { onClose: () => void }) {
 function Row({
   icon,
   label,
+  caption,
   value,
   href,
   onClick,
@@ -109,6 +110,7 @@ function Row({
 }: {
   icon: string;
   label: string;
+  caption?: string;
   value?: string;
   href?: string;
   onClick?: () => void;
@@ -119,7 +121,14 @@ function Row({
   const inner = (
     <>
       <Icon name={icon} />
-      <span class="row__name">{label}</span>
+      {caption ? (
+        <span class="row__text">
+          <span class="row__name">{label}</span>
+          <span class="caption">{caption}</span>
+        </span>
+      ) : (
+        <span class="row__name">{label}</span>
+      )}
       {value && <span class="caption">{value}</span>}
       {soon && <span class="caption">Coming soon</span>}
       {locked && <Icon name="lock" size={16} color="var(--faint)" />}
@@ -209,6 +218,25 @@ export function SettingsScreen() {
         onClick={() => setSheet('theme')}
       />
       <Row icon="rupee" label="Currency" value="₹ INR" locked />
+      <h2 class="section-head eyebrow">Help</h2>
+      <Row
+        icon="guide"
+        label="How to use Statemint"
+        caption="Accounts, records, budgets, backups"
+        href="#/settings/help"
+      />
+      <Row
+        icon="help"
+        label="Questions and answers"
+        caption="11 common questions"
+        href="#/settings/help/questions"
+      />
+      <Row
+        icon="star"
+        label="Show the tips card again"
+        value="Home"
+        onClick={() => void setSetting(db, 'tipsSeen', false).then(() => navigate('/home'))}
+      />
       <h2 class="section-head eyebrow">Data</h2>
       <Row icon="trash" label="Erase all data" danger onClick={() => setSheet('erase')} />
       <h2 class="section-head eyebrow">About</h2>
