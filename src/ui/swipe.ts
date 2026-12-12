@@ -77,19 +77,19 @@ export function useSwipe(ref: { current: HTMLElement | null }, handlers: SwipeHa
 export function slideIn(
   target: Element | readonly Element[] | null | undefined,
   from: 'left' | 'right',
-) {
-  if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+): Animation[] {
+  if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) return [];
   const x = from === 'right' ? 28 : -28;
   const els = Array.isArray(target) ? target : [target as Element];
-  for (const part of els.flatMap(slidingParts)) {
+  return els.flatMap(slidingParts).map((part) =>
     part.animate(
       [
         { transform: `translateX(${x}px)`, opacity: 0.4 },
         { transform: 'none', opacity: 1 },
       ],
       { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-    );
-  }
+    ),
+  );
 }
 
 /** The month header and everything after it on its page: what changes with the month. */

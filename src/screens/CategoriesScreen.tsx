@@ -5,6 +5,7 @@ import { canMoveToGrid, categoryGrid, GRID_ALL_DIRECT, GRID_WITH_MORE } from '..
 import type { Category, CategoryKind } from '../domain/types';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
+import { AddButton } from '../ui/AddButton';
 import { Icon } from '../ui/Icon';
 import { ReorderList } from '../ui/ReorderList';
 import { TitleRow } from './common';
@@ -208,14 +209,11 @@ export function CategoriesScreen({ kind, onKind, selectedId, wide }: Props) {
             archived.map((c) => (
               <CategoryRow key={c.id} category={c} selected={wide && c.id === selectedId} />
             ))}
-          <button
-            type="button"
-            class={wide ? 'btn btn--primary add-inline' : 'fab'}
+          <AddButton
+            label="Add category"
+            wide={wide}
             onClick={() => navigate(`/settings/categories/new-${kind}`)}
-          >
-            <Icon name="plus" size={20} strokeWidth={2.2} />
-            Add category
-          </button>
+          />
         </>
       )}
     </div>

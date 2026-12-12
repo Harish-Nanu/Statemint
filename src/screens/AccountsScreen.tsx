@@ -11,6 +11,7 @@ import {
 import type { Account } from '../domain/types';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
+import { AddButton } from '../ui/AddButton';
 import { Icon } from '../ui/Icon';
 import { Balance } from '../ui/Money';
 import { ReorderList } from '../ui/ReorderList';
@@ -151,14 +152,7 @@ export function AccountsScreen({
       )}
 
       {!reorder && (
-        <button
-          type="button"
-          class={wide ? 'btn btn--primary add-inline' : 'fab'}
-          onClick={() => navigate('/accounts/new')}
-        >
-          <Icon name="plus" size={20} strokeWidth={2.2} />
-          Add account
-        </button>
+        <AddButton label="Add account" wide={wide} onClick={() => navigate('/accounts/new')} />
       )}
     </div>
   );

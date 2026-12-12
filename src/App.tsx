@@ -1,5 +1,5 @@
 import type { ComponentChild } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { db } from './db/database';
 import { getSettings } from './db/settings';
 import type { CategoryKind } from './domain/types';
@@ -209,13 +209,36 @@ export function App() {
   // tab (right to left is forward). The month header handles its own swipes, and
   // nothing moves while a list is being reordered.
   const main = useRef<HTMLElement>(null);
+  // The slide starts once the next tab has rendered, so the new screen is what moves.
+  const pendingSlide = useRef<'left' | 'right' | null>(null);
   const toTab = (step: 1 | -1) => {
     if (document.querySelector('.reorder-list')) return;
     const next = TAB_ORDER[TAB_ORDER.indexOf(tab) + step];
     if (!next) return;
+    pendingSlide.current = step === 1 ? 'right' : 'left';
     navigate(`/${next}`);
-    slideIn(main.current, step === 1 ? 'right' : 'left');
   };
+  useLayoutEffect(() => {
+    const from = pendingSlide.current;
+    pendingSlide.current = null;
+    if (!from) return;
+    // A tab shows an empty page until its data loads (a frame or two): hold the
+    // slide at its start until the page has content, so the content is what slides.
+    const slides = slideIn(main.current, from);
+    slides.forEach((a) => a.pause());
+    let frames = 0;
+    let wait = 0;
+    const start = () => {
+      const page = main.current?.querySelector('.page');
+      if (page && page.childElementCount === 0 && ++frames < 12) {
+        wait = requestAnimationFrame(start);
+      } else {
+        slides.forEach((a) => a.play());
+      }
+    };
+    start();
+    return () => cancelAnimationFrame(wait);
+  }, [path]);
   useSwipe(main, {
     onForward: () => toTab(1),
     onBack: () => toTab(-1),

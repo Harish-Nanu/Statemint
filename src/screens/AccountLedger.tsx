@@ -16,6 +16,7 @@ import {
 import type { MoneyRecord } from '../domain/types';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
+import { AddButton } from '../ui/AddButton';
 import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { MonthHeader, TotalsStrip } from './HomeScreen';
@@ -137,14 +138,7 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
         <Balance paise={ledger.start} />
       </div>
 
-      <button
-        type="button"
-        class={wide ? 'btn btn--primary add-inline' : 'fab'}
-        onClick={() => navigate(`/accounts/${id}/new`)}
-      >
-        <Icon name="plus" size={20} strokeWidth={2.2} />
-        Add record
-      </button>
+      <AddButton label="Add record" wide={wide} onClick={() => navigate(`/accounts/${id}/new`)} />
     </div>
   );
 }

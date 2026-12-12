@@ -20,6 +20,7 @@ import type { Account, Category, MonthKey } from '../domain/types';
 import { homeAccountId, homeMonth } from '../state/home';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
+import { AddButton } from '../ui/AddButton';
 import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { MonthWheelSheet } from '../ui/MonthWheel';
@@ -370,14 +371,7 @@ export function HomeScreen({
         />
       ))}
 
-      <button
-        type="button"
-        class={wide ? 'btn btn--primary add-inline' : 'fab'}
-        onClick={() => navigate('/home/new')}
-      >
-        <Icon name="plus" size={20} strokeWidth={2.2} />
-        Add record
-      </button>
+      <AddButton label="Add record" wide={wide} onClick={() => navigate('/home/new')} />
 
       {sheet?.kind === 'filter' && (
         <Sheet title="Show records from" onClose={() => setSheet(null)}>
