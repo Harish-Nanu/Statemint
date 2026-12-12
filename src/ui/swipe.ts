@@ -77,11 +77,28 @@ export function useSwipe(ref: { current: HTMLElement | null }, handlers: SwipeHa
 export function slideIn(el: Element | null | undefined, from: 'left' | 'right') {
   if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const x = from === 'right' ? 28 : -28;
-  el.animate(
-    [
-      { transform: `translateX(${x}px)`, opacity: 0.4 },
-      { transform: 'none', opacity: 1 },
-    ],
-    { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
-  );
+  for (const part of slidingParts(el)) {
+    part.animate(
+      [
+        { transform: `translateX(${x}px)`, opacity: 0.4 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+    );
+  }
+}
+
+/** Elements fixed to the screen: the Add button and open sheets. */
+const FLOATING = '.fab, .sheet-backdrop';
+
+/**
+ * What to move when sliding `el`: `el` itself, unless it holds something fixed to
+ * the screen. A transform on an ancestor would pin that to the moving element
+ * instead, so the Add button would jump during the slide. Then its children are
+ * moved one by one, leaving the fixed ones (and anything between) in place.
+ */
+function slidingParts(el: Element): Element[] {
+  if (el.matches(FLOATING)) return [];
+  if (!el.querySelector(FLOATING)) return [el];
+  return [...el.children].flatMap(slidingParts);
 }
