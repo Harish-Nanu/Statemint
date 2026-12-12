@@ -22,18 +22,21 @@ import { MonthHeader, TotalsStrip } from './HomeScreen';
 
 /** Tapping an account: its records month by month, with the balance after each (plan M3-8, 7b). */
 export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
-  const [month, setMonth] = useState(monthKeyOf(new Date()));
+  const [wanted, setMonth] = useState(monthKeyOf(new Date()));
   const data = useLiveQuery(async () => {
-    const { start } = utcRangeOfMonth(month);
+    const { start } = utcRangeOfMonth(wanted);
     const [accounts, categories, records] = await Promise.all([
       listAccounts(db, { includeArchived: true }),
       listCategories(db, { includeArchived: true }),
       listAccountRecordsFrom(db, id, start),
     ]);
-    return { accounts, categories, records };
-  }, [id, month]);
+    return { month: wanted, accounts, categories, records };
+  }, [id, wanted]);
 
   if (!data) return <div class="page" />;
+  // The month on screen is the one the data was loaded for; until the next month's
+  // data arrives, only the month header shows the new month.
+  const month = data.month;
   const account = data.accounts.find((a) => a.id === id);
   if (!account) {
     return (
@@ -82,7 +85,7 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
         <Balance paise={account.balance} class="amount--large double" />
       </div>
 
-      <MonthHeader month={month} onChange={setMonth} small>
+      <MonthHeader month={wanted} onChange={setMonth} small>
         <TotalsStrip
           cells={[
             { label: firstDay, value: <Balance paise={ledger.start} /> },

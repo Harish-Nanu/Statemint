@@ -24,7 +24,7 @@ import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { MonthWheelSheet } from '../ui/MonthWheel';
 import { Sheet } from '../ui/Sheet';
-import { slideIn, useSwipe } from '../ui/swipe';
+import { fromHereDown, slideIn, useSwipe } from '../ui/swipe';
 
 const LONG_PRESS_MS = 550;
 
@@ -121,7 +121,8 @@ export function MonthHeader({
   const go = (next: MonthKey) => {
     if (next === month) return;
     onChange(next);
-    slideIn(ref.current?.closest('.page'), next > month ? 'right' : 'left');
+    // Only the month and what follows it move; a page's title and balance stay put.
+    slideIn(fromHereDown(ref.current), next > month ? 'right' : 'left');
   };
   useSwipe(ref, {
     onForward: () => go(addMonths(month, 1)),
@@ -287,22 +288,25 @@ export function HomeScreen({
   selectedId: string | undefined;
   wide: boolean;
 }) {
-  const month = homeMonth.value;
+  const wanted = homeMonth.value;
   const filterId = homeAccountId.value;
   const data = useLiveQuery(async () => {
-    const { start, end } = utcRangeOfMonth(month);
+    const { start, end } = utcRangeOfMonth(wanted);
     const [records, accounts, categories] = await Promise.all([
       listRecordsBetween(db, start, end),
       listAccounts(db, { includeArchived: true }),
       listCategories(db, { includeArchived: true }),
     ]);
-    return { records, accounts, categories };
-  }, [month]);
+    return { month: wanted, records, accounts, categories };
+  }, [wanted]);
   const [sheet, setSheet] = useState<{ kind: 'filter' } | { kind: 'day'; day: string } | null>(
     null,
   );
 
   if (!data) return <div class="page" />;
+  // The month on screen is the one the data was loaded for; until the next month's
+  // data arrives, only the month header shows the new month.
+  const month = data.month;
   const accounts = new Map(data.accounts.map((a) => [a.id, a]));
   const categories = new Map(data.categories.map((c) => [c.id, c]));
   const filterAccount = filterId ? accounts.get(filterId) : undefined;
@@ -316,7 +320,7 @@ export function HomeScreen({
 
   return (
     <div class="page">
-      <MonthHeader month={month} onChange={(m) => (homeMonth.value = m)}>
+      <MonthHeader month={wanted} onChange={(m) => (homeMonth.value = m)}>
         <div class="filter-row">
           <button type="button" class="filter-chip" onClick={() => setSheet({ kind: 'filter' })}>
             {filterAccount?.name ?? 'All accounts'}

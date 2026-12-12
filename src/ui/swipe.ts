@@ -74,10 +74,14 @@ export function useSwipe(ref: { current: HTMLElement | null }, handlers: SwipeHa
 }
 
 /** A short slide-in for content that just changed; `from` is the side it comes from. */
-export function slideIn(el: Element | null | undefined, from: 'left' | 'right') {
-  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+export function slideIn(
+  target: Element | readonly Element[] | null | undefined,
+  from: 'left' | 'right',
+) {
+  if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const x = from === 'right' ? 28 : -28;
-  for (const part of slidingParts(el)) {
+  const els = Array.isArray(target) ? target : [target as Element];
+  for (const part of els.flatMap(slidingParts)) {
     part.animate(
       [
         { transform: `translateX(${x}px)`, opacity: 0.4 },
@@ -86,6 +90,13 @@ export function slideIn(el: Element | null | undefined, from: 'left' | 'right') 
       { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
     );
   }
+}
+
+/** The month header and everything after it on its page: what changes with the month. */
+export function fromHereDown(el: Element | null | undefined): Element[] {
+  const parts: Element[] = [];
+  for (let at = el ?? null; at; at = at.nextElementSibling) parts.push(at);
+  return parts;
 }
 
 /** Elements fixed to the screen: the Add button and open sheets. */

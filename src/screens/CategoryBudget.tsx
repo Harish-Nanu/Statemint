@@ -71,27 +71,30 @@ function PerDayPanel({ title, value, sub }: { title: string; value: Paise; sub: 
 
 /** A category's month: limit, spent, left, per-day figures and its records (plan M4-7, M4-19). */
 export function CategoryBudget({ id, wide }: { id: string; wide: boolean }) {
-  const month = budgetsMonth.value;
+  const wanted = budgetsMonth.value;
   const data = useLiveQuery(async () => {
-    const { start, end } = utcRangeOfMonth(month);
+    const { start, end } = utcRangeOfMonth(wanted);
     const [category, info, records, accounts] = await Promise.all([
       db.categories.get(id),
-      getCategoryBudget(db, id, month),
+      getCategoryBudget(db, id, wanted),
       listRecordsBetween(db, start, end),
       listAccounts(db, { includeArchived: true }),
     ]);
     return {
+      month: wanted,
       category: category ?? null,
       info,
       records: records.filter((r) => r.type === 'expense' && r.categoryId === id),
       accounts,
     };
-  }, [id, month]);
+  }, [id, wanted]);
   const [open, setOpen] = useState({ spent: false, left: false });
   const [editing, setEditing] = useState(false);
 
   if (!data) return <div class="page" />;
-  const { category, info, records } = data;
+  // The month on screen is the one the data was loaded for; until the next month's
+  // data arrives, only the month header shows the new month.
+  const { month, category, info, records } = data;
   if (!category || category.kind !== 'expense') {
     return (
       <div class="page">
@@ -138,7 +141,7 @@ export function CategoryBudget({ id, wide }: { id: string; wide: boolean }) {
           {name} {year}
         </p>
       ) : (
-        <MonthHeader month={month} onChange={(m) => (budgetsMonth.value = m)} small />
+        <MonthHeader month={wanted} onChange={(m) => (budgetsMonth.value = m)} small />
       )}
 
       {budget ? (

@@ -76,7 +76,7 @@ export function monthStatus(month: MonthKey, now = new Date()): string {
 
 /** The Budgets tab (plan M4-3 to M4-8). */
 export function BudgetsScreen({ selectedId }: { selectedId: string | undefined }) {
-  const month = budgetsMonth.value;
+  const wanted = budgetsMonth.value;
   const data = useLiveQuery(async () => {
     const [categories, rows, settings] = await Promise.all([
       listCategories(db, { kind: 'expense', includeArchived: true }),
@@ -86,15 +86,18 @@ export function BudgetsScreen({ selectedId }: { selectedId: string | undefined }
     const first = firstMonthOf(planOf(rows));
     const spending = await expenseSpending(
       db,
-      first !== null && first < month ? first : month,
-      month,
+      first !== null && first < wanted ? first : wanted,
+      wanted,
     );
-    return { categories, rows, settings, spending };
-  }, [month]);
+    return { month: wanted, categories, rows, settings, spending };
+  }, [wanted]);
   const [editing, setEditing] = useState<Category | null>(null);
   const [openWithout, setOpenWithout] = useState(false);
 
   if (!data) return <div class="page" />;
+  // The month on screen is the one the data was loaded for; until the next month's
+  // data arrives, only the month header shows the new month.
+  const month = data.month;
   const rollover = data.settings.budgetRollover;
   const o = budgetOverview(data.categories, data.rows, data.spending, month, rollover);
   const { month: name } = monthName(month);
@@ -102,7 +105,7 @@ export function BudgetsScreen({ selectedId }: { selectedId: string | undefined }
 
   return (
     <div class="page">
-      <MonthHeader month={month} onChange={(m) => (budgetsMonth.value = m)}>
+      <MonthHeader month={wanted} onChange={(m) => (budgetsMonth.value = m)}>
         <TotalsStrip cells={budgetCells(o.totals.limit, o.totals.spent)} />
         <p class="caption">
           {monthStatus(month)} · expense records only, from all accounts
