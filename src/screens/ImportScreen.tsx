@@ -176,7 +176,7 @@ export function ImportScreen() {
         />
         <div class="form__body">
           <p class="lead lead--flush">
-            Bring in records from a CSV file: a MyMoney export, or a file Statemint exported.
+            Bring in records from a CSV file, such as one Statemint exported.
           </p>
           <label class="file-drop">
             <input
