@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { moveItem } from '../domain/order';
 import { Icon } from './Icon';
 
@@ -10,24 +10,41 @@ interface ReorderListProps<T extends { id: string }> {
   onChange: (items: T[]) => void;
 }
 
-/** The page zoom set by state/fit.ts: pointer moves are in screen px, transforms in CSS px. */
-function pageZoom(): number {
-  return Number(document.documentElement.style.zoom) || 1;
-}
-
 interface Drag {
   id: string;
-  /** Pointer y (CSS px) when the row was picked up, and the row's place then. */
-  startY: number;
-  startTop: number;
-  /** The latest pointer y (CSS px). */
-  y: number;
+  /** The latest pointer position, in screen (client) px. */
+  clientY: number;
+  /** Where on the row it was picked up, in the list's own px. */
+  grab: number;
+}
+
+/** How close (client px) to the top or bottom edge a held row starts scrolling, and how fast. */
+const EDGE = 64;
+const MAX_STEP = 16;
+
+/** The element that scrolls the list: a pane in the side-by-side layouts, else the page. */
+function scrollerOf(el: HTMLElement): HTMLElement {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if ((overflow === 'auto' || overflow === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return document.scrollingElement as HTMLElement;
+}
+
+/** The part of the screen (client px) where the list shows: not under the bottom tab bar. */
+function visibleBand(scroller: HTMLElement): { top: number; bottom: number } {
+  const page = scroller === document.scrollingElement;
+  const box = page ? { top: 0, bottom: innerHeight } : scroller.getBoundingClientRect();
+  const bar = document.querySelector('.tabbar')?.getBoundingClientRect();
+  const bottom = bar && bar.height > 0 ? Math.min(box.bottom, bar.top) : box.bottom;
+  return { top: box.top, bottom };
 }
 
 /**
  * A list whose rows are dragged by their handle (mouse, touch or pen). The row
- * lifts and follows the pointer while the others slide out of its way. The
- * handles also respond to the arrow keys, so it works without a pointer.
+ * lifts and follows the pointer while the others slide out of its way; holding
+ * it near the top or bottom edge scrolls. Elsewhere the list scrolls and taps
+ * normally. The handles also respond to the arrow keys.
  */
 export function ReorderList<T extends { id: string }>({
   items,
@@ -35,24 +52,85 @@ export function ReorderList<T extends { id: string }>({
   render,
   onChange,
 }: ReorderListProps<T>) {
+  const list = useRef<HTMLDivElement>(null);
   const rows = useRef(new Map<string, HTMLDivElement>());
   const drag = useRef<Drag | null>(null);
+  const frame = useRef(0);
   /** Where each row was before the last move, to slide it from there (FLIP). */
   const before = useRef(new Map<string, number>());
   const [dragging, setDragging] = useState<string | null>(null);
   const [settling, setSettling] = useState<string | null>(null);
+  // The latest props for the scroll loop, which outlives a render.
+  const latest = useRef({ items, onChange });
+  latest.current = { items, onChange };
+
+  /** A client y as a position inside the list, in its own px (page zoom included). */
+  const local = (clientY: number): number => {
+    const el = list.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const scale = rect.height > 0 ? el.offsetHeight / rect.height : 1;
+    return (clientY - rect.top) * scale;
+  };
 
   const snapshot = () => {
     before.current = new Map([...rows.current].map(([id, el]) => [id, el.offsetTop]));
   };
 
-  /** Moves the dragged row under the pointer, from its current place in the list. */
+  /** Puts the dragged row under the pointer, from its current place in the list. */
   const follow = () => {
     const d = drag.current;
     const el = d && rows.current.get(d.id);
     if (!d || !el) return;
-    el.style.transform = `translateY(${d.startTop + (d.y - d.startY) - el.offsetTop}px)`;
+    el.style.transform = `translateY(${local(d.clientY) - d.grab - el.offsetTop}px)`;
   };
+
+  /** Moves the dragged row to the place it has been carried to, or just follows the pointer. */
+  const update = () => {
+    const d = drag.current;
+    const el = d && rows.current.get(d.id);
+    if (!d || !el) return;
+    const { items: current, onChange: change } = latest.current;
+    const middle = local(d.clientY) - d.grab + el.offsetHeight / 2;
+    let to = 0;
+    for (const item of current) {
+      if (item.id === d.id) continue;
+      const other = rows.current.get(item.id);
+      if (other && middle > other.offsetTop + other.offsetHeight / 2) to++;
+    }
+    const from = current.findIndex((i) => i.id === d.id);
+    if (from !== -1 && to !== from) {
+      snapshot();
+      change(moveItem(current, from, to));
+    } else {
+      follow();
+    }
+  };
+
+  /** While a row is held near an edge, scrolls a little every frame. */
+  const autoScroll = () => {
+    const d = drag.current;
+    const el = d && rows.current.get(d.id);
+    if (!d || !el) return;
+    const scroller = scrollerOf(el);
+    const band = visibleBand(scroller);
+    const below = d.clientY - (band.bottom - EDGE);
+    const above = band.top + EDGE - d.clientY;
+    const step =
+      below > 0
+        ? Math.min(MAX_STEP, (below / EDGE) * MAX_STEP)
+        : above > 0
+          ? -Math.min(MAX_STEP, (above / EDGE) * MAX_STEP)
+          : 0;
+    if (step !== 0) {
+      const was = scroller.scrollTop;
+      scroller.scrollTop = was + step;
+      if (scroller.scrollTop !== was) update();
+    }
+    frame.current = requestAnimationFrame(autoScroll);
+  };
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   useLayoutEffect(() => {
     // Rows that moved slide from their old place to the new one.
@@ -71,41 +149,23 @@ export function ReorderList<T extends { id: string }>({
     follow();
   }, [items]);
 
-  /** The index the dragged row belongs at: past every other row whose middle it has crossed. */
-  const targetIndex = (d: Drag, el: HTMLDivElement): number => {
-    const middle = d.startTop + (d.y - d.startY) + el.offsetHeight / 2;
-    let index = 0;
-    for (const item of items) {
-      if (item.id === d.id) continue;
-      const other = rows.current.get(item.id);
-      if (other && middle > other.offsetTop + other.offsetHeight / 2) index++;
-    }
-    return index;
-  };
-
   const onPointerDown = (e: PointerEvent, id: string) => {
     const el = rows.current.get(id);
     if (!el) return;
+    e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    const y = e.clientY / pageZoom();
-    drag.current = { id, startY: y, startTop: el.offsetTop, y };
+    drag.current = { id, clientY: e.clientY, grab: local(e.clientY) - el.offsetTop };
     setDragging(id);
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(autoScroll);
   };
   const onPointerMove = (e: PointerEvent) => {
-    const d = drag.current;
-    const el = d && rows.current.get(d.id);
-    if (!d || !el) return;
-    d.y = e.clientY / pageZoom();
-    const from = items.findIndex((i) => i.id === d.id);
-    const to = targetIndex(d, el);
-    if (from !== -1 && to !== from) {
-      snapshot();
-      onChange(moveItem(items, from, to));
-    } else {
-      follow();
-    }
+    if (!drag.current) return;
+    drag.current.clientY = e.clientY;
+    update();
   };
   const onPointerUp = () => {
+    cancelAnimationFrame(frame.current);
     const d = drag.current;
     drag.current = null;
     setDragging(null);
@@ -126,7 +186,7 @@ export function ReorderList<T extends { id: string }>({
   };
 
   return (
-    <div class="reorder-list">
+    <div class="reorder-list" ref={list}>
       {items.map((item, index) => (
         <div
           key={item.id}

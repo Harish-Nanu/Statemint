@@ -246,17 +246,9 @@ function CategoryTiles({
             }
             onClick={onMore}
           >
-            {inMore ? (
-              <>
-                <Icon name={inMore.icon} size={22} color={inMore.color} />
-                <span class="cat-tile__name">{inMore.name}</span>
-              </>
-            ) : (
-              <>
-                <Icon name="grid" size={22} />
-                <span class="cat-tile__name">More · {more.length}</span>
-              </>
-            )}
+            {/* Always looks like More; a category picked from it is named below the grid. */}
+            <Icon name="grid" size={22} {...(inMore ? { color: inMore.color } : {})} />
+            <span class="cat-tile__name">More · {more.length}</span>
           </button>
         )}
         <button type="button" class="cat-tile cat-tile--new" onClick={onNew}>
@@ -264,6 +256,14 @@ function CategoryTiles({
           <span class="cat-tile__name">New</span>
         </button>
       </div>
+      {inMore && (
+        <p class="caption picked-in-more">
+          <Icon name={inMore.icon} size={16} color={inMore.color} />
+          <span>
+            <strong>{inMore.name}</strong> · under More
+          </span>
+        </p>
+      )}
     </fieldset>
   );
 }

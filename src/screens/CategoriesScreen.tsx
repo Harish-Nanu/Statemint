@@ -81,6 +81,16 @@ export function CategoriesScreen({ kind, onKind, selectedId, wide }: Props) {
     setReorder(null);
   };
 
+  // Switching Expense/Income while reordering keeps the order made so far.
+  const switchKind = async (k: CategoryKind) => {
+    if (k === kind) return;
+    if (reorder) {
+      await finishReorder();
+      setReorder(active(k));
+    }
+    onKind(k);
+  };
+
   return (
     <div class="page">
       <a href="#/settings" class="back-link">
@@ -116,8 +126,7 @@ export function CategoriesScreen({ kind, onKind, selectedId, wide }: Props) {
             role="tab"
             aria-selected={k === kind}
             class={`tab${k === kind ? ' tab--on' : ''}`}
-            disabled={reorder !== null}
-            onClick={() => onKind(k)}
+            onClick={() => void switchKind(k)}
           >
             {k === 'expense' ? 'Expense' : 'Income'}{' '}
             <span class="tab__count">{active(k).length}</span>

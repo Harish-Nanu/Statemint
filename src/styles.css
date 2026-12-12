@@ -373,9 +373,11 @@ a.row:hover {
 }
 
 /* Rows slide into new places; the dragged one lifts and follows the finger. */
+/* Only the handle takes the touch, so the page still scrolls from anywhere else.
+   The icon sits as far from the left edge as the grip dots from the right one. */
 .row--reorder {
-  touch-action: none;
   position: relative;
+  padding-left: 16px;
   background: var(--paper);
   transition:
     transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -1242,6 +1244,13 @@ fieldset.field > legend {
 
 .cat-tile--new {
   border: 1px dashed #a1a1aa;
+}
+
+.picked-in-more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
 }
 
 .cat-tile__name {
