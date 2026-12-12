@@ -2756,3 +2756,24 @@ button.row:active,
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* The record just saved, when its screen comes back (scrolled to it). */
+.record-flash {
+  animation: record-flash 1.4s ease-out;
+}
+
+@keyframes record-flash {
+  0%,
+  35% {
+    background-color: var(--selected);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .record-flash {
+    animation: none;
+  }
+}

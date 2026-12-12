@@ -17,6 +17,7 @@ import {
 } from '../domain/time';
 import type { Account, Category, MonthKey } from '../domain/types';
 import { homeAccountId, homeMonth } from '../state/home';
+import { useFocusRecord } from '../state/focus';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { AddButton } from '../ui/AddButton';
@@ -210,6 +211,7 @@ function Receipt({
             <a
               key={r.id}
               href={`#/home/r/${r.id}`}
+              data-record={r.id}
               class={`receipt__line${r.id === selectedId ? ' receipt__line--on' : ''}`}
             >
               <span class="receipt__main">
@@ -257,6 +259,7 @@ export function HomeScreen({
   const [sheet, setSheet] = useState<{ kind: 'filter' } | { kind: 'day'; day: string } | null>(
     null,
   );
+  useFocusRecord(data?.month === wanted);
 
   if (!data) return <div class="page" />;
   // The month on screen is the one the data was loaded for; until the next month's

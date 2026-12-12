@@ -17,6 +17,7 @@ import type {
   RecordType,
   SettingsValues,
 } from '../domain/types';
+import { showAfterSave } from '../state/focus';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
@@ -372,16 +373,19 @@ export function RecordForm(props: RecordFormProps) {
     const input = buildInput();
     if (typeof input === 'string') return setError(input);
     setBusy(true);
+    let stored: MoneyRecord;
     try {
-      if (recordId) await updateRecord(db, recordId, input);
-      else await addRecord(db, input);
+      stored = recordId ? await updateRecord(db, recordId, input) : await addRecord(db, input);
       await setSetting(db, 'lastAccountId', input.accountId);
     } catch (e) {
       setBusy(false);
       return setError(e instanceof Error ? e.message : 'Could not save the record.');
     }
     setBusy(false);
-    if (!addAnother) return back();
+    if (!addAnother) {
+      showAfterSave(backTo, stored.id, stored.dateTime);
+      return back();
+    }
     setDraft(nextDraft(draft, settings.addAnotherKeeps, categories));
     setError(null);
     setSaved(

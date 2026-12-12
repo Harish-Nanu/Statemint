@@ -14,7 +14,8 @@ import {
   toLocalInputs,
   utcRangeOfMonth,
 } from '../domain/time';
-import type { MoneyRecord } from '../domain/types';
+import type { MoneyRecord, MonthKey } from '../domain/types';
+import { accountMonth, useFocusRecord } from '../state/focus';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { AddButton } from '../ui/AddButton';
@@ -25,7 +26,10 @@ import { MonthHeader, TotalsStrip } from './HomeScreen';
 
 /** Tapping an account: its records month by month, with the balance after each (plan M3-8, 7b). */
 export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
-  const [wanted, setMonth] = useState(monthKeyOf(new Date()));
+  // Kept outside the page, so opening a record and saving it comes back to this month.
+  const kept = accountMonth.value;
+  const wanted = kept?.id === id ? kept.month : monthKeyOf(new Date());
+  const setMonth = (month: MonthKey) => (accountMonth.value = { id, month });
   const [dayMenu, setDayMenu] = useState<string | null>(null);
   const data = useLiveQuery(async () => {
     const { start } = utcRangeOfMonth(wanted);
@@ -36,6 +40,8 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
     ]);
     return { month: wanted, accounts, categories, records };
   }, [id, wanted]);
+
+  useFocusRecord(data?.month === wanted);
 
   if (!data) return <div class="page" />;
   // The month on screen is the one the data was loaded for; until the next month's
@@ -120,7 +126,12 @@ export function AccountLedger({ id, wide }: { id: string; wide: boolean }) {
             const delta = effectOn(r, id);
             const after = ledger.balanceAfter.get(r.id) ?? 0;
             return (
-              <a key={r.id} href={`#/accounts/${id}/r/${r.id}`} class="ledger-row">
+              <a
+                key={r.id}
+                href={`#/accounts/${id}/r/${r.id}`}
+                class="ledger-row"
+                data-record={r.id}
+              >
                 <span class="ledger-row__what">{what}</span>
                 <Amount
                   display={{

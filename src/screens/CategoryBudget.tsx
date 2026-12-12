@@ -16,6 +16,7 @@ import {
 } from '../domain/time';
 import type { MoneyRecord, Paise } from '../domain/types';
 import { budgetsMonth } from '../state/budgets';
+import { useFocusRecord } from '../state/focus';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
 import { AddButton } from '../ui/AddButton';
@@ -93,6 +94,7 @@ export function CategoryBudget({ id, wide }: { id: string; wide: boolean }) {
   const [open, setOpen] = useState({ spent: false, left: false });
   const [editing, setEditing] = useState(false);
   const [dayMenu, setDayMenu] = useState<string | null>(null);
+  useFocusRecord(data?.month === wanted);
 
   if (!data) return <div class="page" />;
   // The month on screen is the one the data was loaded for; until the next month's
@@ -283,7 +285,12 @@ function BudgetLine({
 }) {
   const press = useLongPress(() => onDayMenu(localDayKey(record.dateTime)));
   return (
-    <a href={`#/budgets/c/${categoryId}/r/${record.id}`} class="receipt__line" {...press}>
+    <a
+      href={`#/budgets/c/${categoryId}/r/${record.id}`}
+      class="receipt__line"
+      data-record={record.id}
+      {...press}
+    >
       <span class="receipt__main">
         <span class="receipt__time">{toLocalInputs(record.dateTime).time}</span>
         <span class="receipt__what">
