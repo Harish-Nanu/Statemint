@@ -967,7 +967,7 @@ function ImportDone({
   return (
     <div class="page done-page">
       <span class="done-page__mark">
-        <Icon name="check" size={30} color="#FFFFFF" strokeWidth={2.6} />
+        <Icon name="check" size={30} color="var(--on-ink)" strokeWidth={2.6} />
       </span>
       <h1 class="page-title page-title--medium">{plural(result.added, 'record')} imported</h1>
       <p class="lead">

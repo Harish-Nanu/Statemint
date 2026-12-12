@@ -49,7 +49,7 @@ function CategoryRow({ category, selected }: { category: Category; selected: boo
     >
       <Icon name={category.icon} color={category.archived ? 'var(--muted)' : category.color} />
       <span class="row__name">{category.name}</span>
-      <Icon name="chevronRight" size={16} color="#A1A1AA" />
+      <Icon name="chevronRight" size={16} color="var(--faint)" />
     </a>
   );
 }

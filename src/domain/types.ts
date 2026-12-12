@@ -113,7 +113,16 @@ export interface SettingsValues {
   /** Budget roll over on or off (plan M4-2, M4-13). */
   budgetRollover: boolean;
   importMemory: ImportMemory;
+  /** Light or dark colors; system follows the phone or Windows (plan M6-6). */
+  theme: ThemeChoice;
+  /** The first-run welcome was finished (plan M6-1). */
+  welcomeDone: boolean;
+  /** The tips card on Home was dismissed (plan M6-5). */
+  tipsSeen: boolean;
 }
+
+export const THEME_CHOICES = ['system', 'light', 'dark'] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
 export type SettingKey = keyof SettingsValues;
 

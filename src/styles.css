@@ -11,6 +11,14 @@
   --transfer: #b45309;
   --accent: #14532d;
   --selected: #f0efe9;
+  /* Cards and fields that sit on the paper, text on ink-filled buttons, faint lines. */
+  --card: #ffffff;
+  --on-ink: #ffffff;
+  --faint: var(--faint);
+  --neg-soft: #fef2f2;
+  --bar-track: #e7e5de;
+  --shadow-rgb: 24, 24, 27;
+  --backdrop: rgba(var(--shadow-rgb), 0.5);
   --serif: 'Newsreader Variable', Georgia, serif;
   --sans: 'Inter Variable', system-ui, sans-serif;
   --mono: 'JetBrains Mono Variable', ui-monospace, monospace;
@@ -28,6 +36,29 @@
   background: var(--paper);
   color: var(--ink);
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Dark theme (plan M6-6, M6-7): set on <html> by state/theme.ts. Money keeps its meaning. */
+:root[data-theme='dark'] {
+  --paper: #141412;
+  --ink: #edede8;
+  --muted: #a1a1aa;
+  --soft: #d4d4d8;
+  --hair: #2e2e2a;
+  --line: #3f3f3a;
+  --pos: #4ade80;
+  --neg: #f87171;
+  --transfer: #fbbf24;
+  --accent: #86efac;
+  --selected: #24241f;
+  --card: #1e1e1b;
+  --on-ink: #141412;
+  --faint: #71717a;
+  --neg-soft: #3a1d1d;
+  --bar-track: #2e2e2a;
+  --shadow-rgb: 0, 0, 0;
+  --backdrop: rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
 }
 
 *,
@@ -400,7 +431,7 @@ a.row:hover {
   border-bottom-color: transparent;
   border-radius: 8px;
   box-shadow:
-    0 10px 24px rgba(24, 24, 27, 0.18),
+    0 10px 24px rgba(var(--shadow-rgb), 0.18),
     0 0 0 1px var(--line);
 }
 
@@ -508,7 +539,7 @@ a.row:hover {
 
 .btn--primary {
   background: var(--ink);
-  color: #ffffff;
+  color: var(--on-ink);
 }
 
 .btn--outline {
@@ -524,7 +555,7 @@ a.row:hover {
 
 .btn--danger-solid {
   background: var(--neg);
-  color: #ffffff;
+  color: var(--on-ink);
 }
 
 .fab {
@@ -537,13 +568,13 @@ a.row:hover {
   border: 0;
   border-radius: 26px;
   background: var(--ink);
-  color: #ffffff;
+  color: var(--on-ink);
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 6px 16px rgba(24, 24, 27, 0.22);
+  box-shadow: 0 6px 16px rgba(var(--shadow-rgb), 0.22);
   cursor: pointer;
 }
 
@@ -670,7 +701,7 @@ fieldset.field > legend {
 .chip--on {
   background: var(--ink);
   border-color: var(--ink);
-  color: #ffffff;
+  color: var(--on-ink);
 }
 
 .segmented {
@@ -693,7 +724,7 @@ fieldset.field > legend {
 
 .segmented__opt--on {
   background: var(--ink);
-  color: #ffffff;
+  color: var(--on-ink);
 }
 
 .segmented__opt:disabled {
@@ -777,7 +808,7 @@ fieldset.field > legend {
   margin: 0;
   padding: 10px 12px;
   border-left: 3px solid var(--neg);
-  background: #fef2f2;
+  background: var(--neg-soft);
   color: var(--neg);
   font-size: 14px;
 }
@@ -787,7 +818,7 @@ fieldset.field > legend {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(24, 24, 27, 0.5);
+  background: var(--backdrop);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1017,14 +1048,14 @@ fieldset.field > legend {
 /* Day receipts (plan M3-7) */
 .receipt {
   margin-top: 22px;
-  filter: drop-shadow(0 1px 2px rgba(24, 24, 27, 0.12));
+  filter: drop-shadow(0 1px 2px rgba(var(--shadow-rgb), 0.12));
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
 .receipt__paper {
-  background: #ffffff;
+  background: var(--card);
   padding: 16px 16px 12px;
   display: flex;
   flex-direction: column;
@@ -1033,7 +1064,7 @@ fieldset.field > legend {
 
 .receipt__edge {
   height: 8px;
-  background-image: radial-gradient(circle at 6px 8px, var(--paper) 5px, #ffffff 5.5px);
+  background-image: radial-gradient(circle at 6px 8px, var(--paper) 5px, var(--card) 5.5px);
   background-size: 12px 8px;
   background-repeat: repeat-x;
 }
@@ -1049,7 +1080,7 @@ fieldset.field > legend {
 }
 
 .receipt__rule {
-  border-top: 1px dashed #a1a1aa;
+  border-top: 1px dashed var(--faint);
   margin: 2px 0;
 }
 
@@ -1249,7 +1280,7 @@ fieldset.field > legend {
 }
 
 .cat-tile--new {
-  border: 1px dashed #a1a1aa;
+  border: 1px dashed var(--faint);
 }
 
 .picked-in-more {
@@ -1394,12 +1425,12 @@ fieldset.field > legend {
 }
 
 .mini-receipt {
-  background: #ffffff;
+  background: var(--card);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12);
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12);
   font-family: var(--mono);
   font-size: 13px;
 }
@@ -1416,13 +1447,13 @@ fieldset.field > legend {
 
 /* Calculator (plan M3-19) */
 .calc__display {
-  background: #ffffff;
+  background: var(--card);
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12);
+  box-shadow: 0 1px 2px rgba(var(--shadow-rgb), 0.12);
 }
 
 .calc__expr {
@@ -1452,7 +1483,7 @@ fieldset.field > legend {
   height: 52px;
   border: 1px solid var(--hair);
   border-radius: 10px;
-  background: #ffffff;
+  background: var(--card);
   font-family: var(--mono);
   font-size: 20px;
   font-weight: 600;
@@ -1467,7 +1498,7 @@ fieldset.field > legend {
 .calc__key--op {
   border: 0;
   background: var(--ink);
-  color: #ffffff;
+  color: var(--on-ink);
 }
 
 .calc__key--tall {
@@ -1536,7 +1567,7 @@ fieldset.field > legend {
   flex: none;
   border: 1.5px solid var(--muted);
   border-radius: 4px;
-  background: #ffffff;
+  background: var(--card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1585,7 +1616,7 @@ fieldset.field > legend {
 .bar {
   height: 6px;
   border-radius: 3px;
-  background: #e7e5de;
+  background: var(--bar-track);
   overflow: hidden;
 }
 
@@ -1669,7 +1700,7 @@ a.budget-row:hover,
 .drop-panel {
   margin-top: 8px;
   padding: 4px 12px 10px;
-  background: #ffffff;
+  background: var(--card);
   border: 1px solid var(--hair);
 }
 
@@ -1724,7 +1755,7 @@ a.budget-row:hover,
 .per-day {
   margin-top: 8px;
   padding: 10px 12px;
-  background: #ffffff;
+  background: var(--card);
   border: 1px solid var(--hair);
   display: flex;
   justify-content: space-between;
@@ -1805,7 +1836,7 @@ a.budget-row:hover,
 
 .budget-line {
   border-left: 3px solid var(--pos);
-  background: #ffffff;
+  background: var(--card);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -1865,7 +1896,7 @@ a.budget-row:hover,
   border: 0;
   border-radius: 14px;
   padding: 3px;
-  background: #a1a1aa;
+  background: var(--faint);
   display: flex;
   justify-content: flex-start;
   cursor: pointer;
@@ -1880,7 +1911,7 @@ a.budget-row:hover,
   width: 22px;
   height: 22px;
   border-radius: 11px;
-  background: #ffffff;
+  background: var(--card);
 }
 
 /* ---------- M5: CSV import and export ---------- */
@@ -1932,7 +1963,7 @@ a.budget-row:hover,
 }
 
 .file-drop {
-  border: 1.5px dashed #a1a1aa;
+  border: 1.5px dashed var(--faint);
   border-radius: 8px;
   padding: 26px 16px;
   display: flex;
@@ -1955,7 +1986,7 @@ a.budget-row:hover,
 }
 
 .file-card {
-  background: #ffffff;
+  background: var(--card);
   border: 1px solid var(--hair);
   padding: 12px;
   display: flex;
@@ -1995,12 +2026,12 @@ a.budget-row:hover,
   font-size: 11px;
   padding: 3px 6px;
   border: 1px solid var(--hair);
-  background: #ffffff;
+  background: var(--card);
 }
 
 .problem-box {
   border-left: 3px solid var(--neg);
-  background: #ffffff;
+  background: var(--card);
   padding: 10px 12px;
 }
 
@@ -2075,7 +2106,7 @@ a.budget-row:hover,
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #ffffff;
+  color: var(--on-ink);
   background: var(--ink);
   border-radius: 10px;
   padding: 2px 8px;
@@ -2095,7 +2126,7 @@ a.budget-row:hover,
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 0 10px;
-  background: #ffffff;
+  background: var(--card);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2136,7 +2167,7 @@ a.budget-row:hover,
   padding: 0 12px;
   border-radius: 17px;
   border: 1px solid var(--line);
-  background: #ffffff;
+  background: var(--card);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2148,7 +2179,7 @@ a.budget-row:hover,
 .pill--on {
   background: var(--ink);
   border-color: var(--ink);
-  color: #ffffff;
+  color: var(--on-ink);
 }
 
 .sheet__gap {
@@ -2428,4 +2459,193 @@ button.row:active,
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---------- First run (plan M6-1 to M6-3) ---------- */
+.welcome {
+  min-height: var(--screen-h);
+  max-width: 520px;
+  margin: 0 auto;
+  padding: calc(40px + var(--safe-top)) 24px calc(32px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.welcome__top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -16px 0 0 -12px;
+}
+
+.welcome__steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.welcome__steps .caption {
+  margin-left: 8px;
+}
+
+.welcome__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.welcome__dot--on {
+  width: 22px;
+  background: var(--ink);
+}
+
+.welcome__intro {
+  margin-top: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.welcome__title {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 46px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.02;
+}
+
+.welcome__title--small {
+  margin-top: 8px;
+  font-size: 36px;
+  line-height: 1.05;
+}
+
+.welcome__text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+
+.welcome__actions {
+  margin-top: auto;
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.welcome__btn {
+  height: 52px;
+  border-radius: 26px;
+  font-size: 16px;
+}
+
+.welcome__skip {
+  align-self: center;
+  padding: 10px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.welcome__amount {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.welcome__rupee {
+  font-family: var(--mono);
+  font-size: 26px;
+  color: var(--pos);
+}
+
+.welcome__amount-input.input-line {
+  border-bottom: 0;
+  font-family: var(--mono);
+  font-size: 26px;
+}
+
+/* ---------- Theme and erase (plan M6-6, M6-9) ---------- */
+.row--button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.row--danger,
+.row--danger svg {
+  color: var(--neg);
+}
+
+.theme-opt {
+  min-height: 62px;
+  gap: 14px;
+}
+
+.theme-swatch {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+.theme-swatch--system {
+  background: linear-gradient(135deg, #fafaf7 50%, #141412 50%);
+}
+
+.theme-swatch--light {
+  background: #fafaf7;
+}
+
+.theme-swatch--dark {
+  background: #141412;
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+}
+
+.radio--on {
+  border: 6px solid var(--accent);
+}
+
+/* ---------- Tips card on Home (plan M6-5) ---------- */
+.tips {
+  margin-top: 18px;
+  padding: 14px 16px;
+  background: var(--selected);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tips__text {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.tips__ok {
+  align-self: flex-end;
+  border: 0;
+  background: none;
+  padding: 6px 0 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  cursor: pointer;
 }

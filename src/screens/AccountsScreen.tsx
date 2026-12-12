@@ -25,7 +25,7 @@ function AccountRow({ account, selected }: { account: Account; selected: boolean
       <Icon name={account.icon} color={account.archived ? 'var(--muted)' : account.color} />
       <span class="row__name">{account.name}</span>
       <Balance paise={account.balance} />
-      <Icon name="chevronRight" size={16} color="#A1A1AA" />
+      <Icon name="chevronRight" size={16} color="var(--faint)" />
     </a>
   );
 }

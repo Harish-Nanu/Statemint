@@ -1,8 +1,12 @@
 import type { ComponentChild } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { db } from './db/database';
+import { getSettings } from './db/settings';
 import type { CategoryKind } from './domain/types';
 import { navigate, route, routeParts } from './state/router';
+import { useLiveQuery } from './state/live';
 import { RAIL_QUERY, useMediaQuery, WIDE_QUERY } from './state/media';
+import { applyTheme } from './state/theme';
 import { Nav, TAB_ORDER, type Tab } from './ui/Nav';
 import { slideIn, useSwipe } from './ui/swipe';
 import { AccountForm } from './screens/AccountForm';
@@ -18,6 +22,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { ImportScreen } from './screens/ImportScreen';
 import { RecordForm } from './screens/RecordForm';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { FirstAccountScreen, WelcomeScreen } from './screens/WelcomeScreen';
 import { EmptyPane } from './screens/common';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -59,8 +64,14 @@ function TwoPane({
  *   /accounts/:id/new, /accounts/:id/r/:record
  *   /budgets, /budgets/c/:category, /budgets/c/:category/r/:record
  *   /settings, /settings/categories[/:id], /settings/add-another,
- *   /settings/import, /settings/export
+ *   /settings/import, /settings/export, /settings/help
+ *   /welcome, /welcome/account (first run only)
  */
+
+/** Routes the first run may visit: the welcome steps, and the import it offers. */
+function allowedBeforeWelcome(path: string): boolean {
+  return path.startsWith('/welcome') || path === '/settings/import';
+}
 export function App() {
   const rail = useMediaQuery(RAIL_QUERY);
   // A phone held sideways gets the side-by-side layout too, with the rail as its menu.
@@ -70,6 +81,30 @@ export function App() {
   const [first = 'home', second, third, fourth, fifth] = routeParts(path);
   const tab: Tab =
     first === 'accounts' || first === 'budgets' || first === 'settings' ? first : 'home';
+
+  // The theme setting, and whether this is the first run (plan M6-1): no accounts, no
+  // records and the welcome never finished. Phones that have data never see it.
+  const boot = useLiveQuery(async () => {
+    const [settings, accounts, records] = await Promise.all([
+      getSettings(db),
+      db.accounts.count(),
+      db.records.count(),
+    ]);
+    return { theme: settings.theme, firstRun: !settings.welcomeDone && !accounts && !records };
+  }, []);
+  useEffect(() => {
+    if (boot) applyTheme(boot.theme);
+  }, [boot?.theme]);
+  const redirect = !boot
+    ? null
+    : boot.firstRun && !allowedBeforeWelcome(path)
+      ? '/welcome'
+      : !boot.firstRun && first === 'welcome'
+        ? '/home'
+        : null;
+  useEffect(() => {
+    if (redirect) location.replace(`#${redirect}`);
+  }, [redirect]);
 
   let content: ComponentChild;
   let isForm = false;
@@ -191,6 +226,10 @@ export function App() {
       : hideNav
         ? 'shell shell--form'
         : 'shell';
+  if (!boot || redirect) return <div class="shell" />;
+  if (first === 'welcome') {
+    return <main class="shell__main">{second ? <FirstAccountScreen /> : <WelcomeScreen />}</main>;
+  }
   return (
     <div class={shell}>
       {!hideNav && <Nav active={tab} variant={rail ? 'rail' : wide ? 'sidebar' : 'tabs'} />}

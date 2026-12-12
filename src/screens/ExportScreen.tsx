@@ -77,7 +77,7 @@ function CheckRow({
     <label class="check-row check-row--short">
       <input type="checkbox" checked={checked} onChange={onToggle} />
       <span class="check-row__box" aria-hidden="true">
-        <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3.2} />
+        <Icon name="check" size={14} color="var(--on-ink)" strokeWidth={3.2} />
       </span>
       <span class="check-row__text">
         <span>{label}</span>

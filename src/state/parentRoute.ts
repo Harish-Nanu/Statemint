@@ -10,6 +10,8 @@ export function parentRoute(path: string): string | null {
     case 'budgets':
       if (second === 'c' && third) return fourth ? `/budgets/c/${third}` : '/budgets';
       return '/home';
+    case 'welcome':
+      return second ? '/welcome' : null;
     case 'settings':
       if (second === 'categories' && third) return '/settings/categories';
       return second ? '/settings' : '/home';

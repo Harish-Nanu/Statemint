@@ -1,5 +1,6 @@
 import {
   KEEPABLE_FIELDS,
+  THEME_CHOICES,
   type KeepableField,
   type SettingKey,
   type SettingRow,
@@ -9,13 +10,20 @@ import { nowUtc } from '../domain/time';
 import type { StatemintDB } from './database';
 import { invalid } from './errors';
 
-/** Values used until the user changes a setting (plan M3-21, M3-12, M4-13, M5-17). */
+/** Values used until the user changes a setting (plan M3-21, M3-12, M4-13, M5-17, M6-11). */
 export const DEFAULT_SETTINGS: Readonly<SettingsValues> = {
   addAnotherKeeps: ['date', 'time'],
   lastAccountId: null,
   budgetRollover: false,
   importMemory: { accounts: {}, categories: {} },
+  theme: 'system',
+  welcomeDone: false,
+  tipsSeen: false,
 };
+
+function isTheme(value: unknown): value is SettingsValues['theme'] {
+  return (THEME_CHOICES as readonly unknown[]).includes(value);
+}
 
 function isIdMap(value: unknown): value is Record<string, string> {
   return (
@@ -57,6 +65,13 @@ export async function getSettings(db: StatemintDB): Promise<SettingsValues> {
       settings.lastAccountId = row.value;
     } else if (row.key === 'budgetRollover' && typeof row.value === 'boolean') {
       settings.budgetRollover = row.value;
+    } else if (row.key === 'theme' && isTheme(row.value)) {
+      settings.theme = row.value;
+    } else if (
+      (row.key === 'welcomeDone' || row.key === 'tipsSeen') &&
+      typeof row.value === 'boolean'
+    ) {
+      settings[row.key] = row.value;
     } else if (row.key === 'importMemory' && isImportMemory(row.value)) {
       settings.importMemory = {
         accounts: { ...row.value.accounts },
@@ -76,6 +91,7 @@ export async function setSetting<K extends SettingKey>(
     throw invalid('Unknown field to keep');
   }
   if (key === 'importMemory' && !isImportMemory(value)) throw invalid('Not an import memory');
+  if (key === 'theme' && !isTheme(value)) throw invalid('Unknown theme');
   const row: SettingRow<K> = { key, value, updatedAt: nowUtc() };
   await db.settings.put(row as SettingRow);
 }

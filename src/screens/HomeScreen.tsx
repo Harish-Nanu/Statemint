@@ -4,6 +4,7 @@ import { db } from '../db/database';
 import { listAccounts } from '../db/accounts';
 import { listCategories } from '../db/categories';
 import { listRecordsBetween } from '../db/records';
+import { getSettings, setSetting } from '../db/settings';
 import { groupAccountsByType } from '../domain/accounts';
 import { groupByDay, totals, touchesAccount, type DayGroup } from '../domain/ledger';
 import { formatMoney, recordAmountDisplay } from '../domain/money';
@@ -136,6 +137,26 @@ export function MonthHeader({
         />
       )}
       {children}
+    </div>
+  );
+}
+
+/** One-time tips (plan M6-5), until "Got it". Touch screens get the swipe tips. */
+function TipsCard() {
+  const seen = useLiveQuery(() => getSettings(db).then((s) => s.tipsSeen), []);
+  if (seen !== false) return null;
+  const touch = matchMedia('(pointer: coarse)').matches;
+  return (
+    <div class="tips" role="note">
+      <span class="eyebrow">Tips</span>
+      <span class="tips__text">
+        {touch
+          ? 'Swipe the month to change it, swipe the rest of the screen to change tabs, and long-press a day to add a record on it.'
+          : 'Tap the month to jump to another, and right-click a day to add a record on it.'}
+      </span>
+      <button type="button" class="tips__ok" onClick={() => void setSetting(db, 'tipsSeen', true)}>
+        Got it
+      </button>
     </div>
   );
 }
@@ -319,6 +340,7 @@ export function HomeScreen({
           {groups.length > 0 ? ' · long-press or right-click a day to add a record on it' : ''}
         </p>
       </MonthHeader>
+      <TipsCard />
 
       {groups.length === 0 && (
         <p class="note-italic empty-note">

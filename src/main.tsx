@@ -6,6 +6,7 @@ import '@fontsource-variable/jetbrains-mono';
 import { App } from './App';
 import './state/back';
 import './state/fit';
+import './state/theme';
 import './styles.css';
 
 const root = document.getElementById('app');

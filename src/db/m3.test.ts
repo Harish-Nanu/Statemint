@@ -155,11 +155,16 @@ describe('settings (plan M3-26)', () => {
     await setSetting(db, 'addAnotherKeeps', ['amount', 'date', 'type']);
     await setSetting(db, 'lastAccountId', 'acc-1');
     await setSetting(db, 'budgetRollover', true);
+    await setSetting(db, 'theme', 'dark');
+    await setSetting(db, 'welcomeDone', true);
     expect(await getSettings(db)).toEqual({
       addAnotherKeeps: ['date', 'type', 'amount'],
       lastAccountId: 'acc-1',
       budgetRollover: true,
       importMemory: { accounts: {}, categories: {} },
+      theme: 'dark',
+      welcomeDone: true,
+      tipsSeen: false,
     });
     const row = await db.settings.get('lastAccountId');
     expect(row?.updatedAt).toMatch(/Z$/);
@@ -167,6 +172,13 @@ describe('settings (plan M3-26)', () => {
 
   it('refuses unknown fields and ignores bad stored values', async () => {
     await expect(setSetting(db, 'addAnotherKeeps', ['note' as never])).rejects.toThrow();
+    await expect(setSetting(db, 'theme', 'blue' as never)).rejects.toThrow('Unknown theme');
+    await db.settings.put({
+      key: 'theme',
+      value: 'blue' as never,
+      updatedAt: '2026-12-12T00:00:00.000Z',
+    });
+    expect((await getSettings(db)).theme).toBe('system');
     await db.settings.put({
       key: 'addAnotherKeeps',
       value: 'oops' as never,

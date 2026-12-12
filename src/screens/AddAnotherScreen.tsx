@@ -46,7 +46,7 @@ export function AddAnotherScreen() {
               onChange={() => void toggle(field)}
             />
             <span class="check-row__box" aria-hidden="true">
-              <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3.2} />
+              <Icon name="check" size={14} color="var(--on-ink)" strokeWidth={3.2} />
             </span>
             <span class="check-row__text">
               <span>{OPTIONS[field].label}</span>
