@@ -32,3 +32,4 @@ jobs:
     name: Package
     needs: check
     uses: ./.github/workflows/package.yml
+    secrets: inherit

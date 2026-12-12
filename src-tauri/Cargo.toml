@@ -1,6 +1,6 @@
 [package]
 name = "statemint"
-version = "0.0.1"
+version = "1.0.0"
 description = "Personal expense tracker"
 authors = ["Harish-Nanu"]
 license = "MIT"

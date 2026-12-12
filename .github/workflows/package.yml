@@ -35,6 +35,8 @@ jobs:
   android:
     name: Android APK
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -50,15 +52,32 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
-      - name: Build debug APK
+      # Signed with the release key from the repository secrets, so every version
+      # installs over the last and keeps its data. Without the secrets (a pull request
+      # from a fork) a debug APK is built instead.
+      - name: Build signed release APK
+        if: ${{ env.KEYSTORE_BASE64 != '' }}
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: Name the APK after the app version
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          version=$(node -p "require('./package.json').version")
-          mv android/app/build/outputs/apk/debug/app-debug.apk "statemint-${version}-debug.apk"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew assembleRelease --no-daemon
+          rm "$ANDROID_KEYSTORE_FILE"
+          version=$(node -p "require('../package.json').version")
+          mv app/build/outputs/apk/release/app-release.apk "../statemint-${version}.apk"
+      - name: Build debug APK
+        if: ${{ env.KEYSTORE_BASE64 == '' }}
+        working-directory: android
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          version=$(node -p "require('../package.json').version")
+          mv app/build/outputs/apk/debug/app-debug.apk "../statemint-${version}-debug.apk"
       - uses: actions/upload-artifact@v7
         with:
           name: statemint-android
-          path: statemint-*-debug.apk
+          path: statemint-*.apk
           if-no-files-found: error
