@@ -16,6 +16,7 @@ import {
   pickVersion,
   restoreDay,
   signIn,
+  signInStage,
   signOut,
   snapshots,
   syncConflicts,
@@ -179,22 +180,20 @@ export function SyncSection() {
   const status = syncStatus.value;
   const now = useNow();
   const [sheet, setSheet] = useState<'offline' | 'signout' | null>(null);
-  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const stage = signInStage.value;
+  const busy = stage !== 'idle';
 
   const start = async () => {
-    setBusy(true);
     setFailed(false);
     try {
       await signIn();
     } catch {
       setFailed(true);
-    } finally {
-      setBusy(false);
     }
   };
 
-  if (status.phase === 'off' || !status.email) {
+  if (status.phase === 'off' || !status.email || busy) {
     return (
       <div class="sync-card">
         <div class="sync-card__lead">
@@ -207,8 +206,12 @@ export function SyncSection() {
           disabled={busy}
           onClick={() => void start()}
         >
-          <GoogleMark />
-          Sign in with Google
+          {busy ? <span class="spinner" aria-hidden="true" /> : <GoogleMark />}
+          {stage === 'loading'
+            ? 'Bringing in your records…'
+            : busy
+              ? 'Signing in…'
+              : 'Sign in with Google'}
         </button>
         {failed && (
           <p class="error" role="alert">

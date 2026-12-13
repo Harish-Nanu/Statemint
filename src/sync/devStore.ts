@@ -24,8 +24,15 @@ function load(): Stored[] {
   return files;
 }
 
+/** localStorage['statemint-dev-slow'] = '800' delays every call, like a slow network. */
+function slow(): Promise<void> {
+  const ms = Number(localStorage.getItem('statemint-dev-slow') ?? 0);
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export class DevStore implements SyncStore {
   async list(folder: Folder): Promise<StoredFile[]> {
+    await slow();
     if (localStorage.getItem('statemint-dev-offline') === '1') throw new TypeError('offline');
     return load()
       .filter((f) => f.folder === folder)
@@ -38,12 +45,14 @@ export class DevStore implements SyncStore {
   }
 
   async read(file: StoredFile): Promise<string> {
+    await slow();
     const found = load().find((f) => f.id === file.id);
     if (!found) throw new Error(`No file ${file.name}`);
     return found.text;
   }
 
   async write(folder: Folder, name: string, text: string, options: WriteOptions = {}) {
+    await slow();
     const key = `${PREFIX}${folder}/${name}`;
     const existing = JSON.parse(localStorage.getItem(key) ?? 'null') as Stored | null;
     const file: Stored = {
@@ -62,6 +71,7 @@ export class DevStore implements SyncStore {
   }
 
   async email(): Promise<string> {
+    await slow();
     return 'your.name@gmail.com';
   }
 

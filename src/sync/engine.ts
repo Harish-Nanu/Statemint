@@ -196,17 +196,21 @@ async function readDevices(
   const fileCache = fileCaches.get(store) ?? new Map();
   fileCaches.set(store, fileCache);
   const remotes: DeviceFile[] = [];
-  for (const f of files) {
-    if (f.name === `${deviceId}.json`) continue;
-    let cached = fileCache.get(f.id);
-    if (!cached || cached.modifiedTime !== f.modifiedTime) {
-      cached = {
-        modifiedTime: f.modifiedTime,
-        file: JSON.parse(await store.read(f)) as DeviceFile,
-      };
-      fileCache.set(f.id, cached);
-    }
-    const file = cached.file;
+  const others = files.filter((f) => f.name !== `${deviceId}.json`);
+  const read = await Promise.all(
+    others.map(async (f) => {
+      let cached = fileCache.get(f.id);
+      if (!cached || cached.modifiedTime !== f.modifiedTime) {
+        cached = {
+          modifiedTime: f.modifiedTime,
+          file: JSON.parse(await store.read(f)) as DeviceFile,
+        };
+        fileCache.set(f.id, cached);
+      }
+      return cached.file;
+    }),
+  );
+  for (const file of read) {
     if (file.format > SYNC_FORMAT) {
       throw new SyncError('newer-app', 'Another device has a newer Statemint');
     }
@@ -284,7 +288,12 @@ async function writeSnapshot(store: SyncStore, data: DataSet, now: Date): Promis
 export async function syncOnce(
   db: StatemintDB,
   store: SyncStore,
-  options: { now?: Date; choice?: FirstChoice } = {},
+  options: {
+    now?: Date;
+    choice?: FirstChoice;
+    /** Called once the merged data is in this device's database, before the uploads. */
+    onApplied?: () => void;
+  } = {},
 ): Promise<SyncOutcome> {
   const now = options.now ?? new Date();
   const nowIso = now.toISOString();
@@ -373,6 +382,7 @@ export async function syncOnce(
   }
 
   await applyMerged(db, local, merged);
+  options.onApplied?.();
 
   // Upload what this device now has.
   const after = await readLocal(db);
@@ -381,26 +391,29 @@ export async function syncOnce(
     !state.uploadedAt || Date.parse(state.uploadedAt) < now.getTime() - 24 * 60 * 60 * 1000;
   const missing = !files.some((f) => f.name === `${state.deviceId}.json`);
   const upload = hash !== state.uploadedHash || stale || missing;
-  if (upload) {
-    const file: DeviceFile = {
-      format: SYNC_FORMAT,
-      deviceId: state.deviceId,
-      syncedAt: nowIso,
-      data: after.data,
-      deletions: after.deletions,
-    };
-    await store.write('devices', `${state.deviceId}.json`, JSON.stringify(file), {
-      mime: 'application/json',
-    });
-  }
-  if (hasData(after.data)) await writeSnapshot(store, after.data, now);
+  const file: DeviceFile = {
+    format: SYNC_FORMAT,
+    deviceId: state.deviceId,
+    syncedAt: nowIso,
+    data: after.data,
+    deletions: after.deletions,
+  };
   const csv = writeMyMoneyCsv(
     after.data.records,
     new Map(after.data.accounts.map((a) => [a.id, a])),
     new Map(after.data.categories.map((c) => [c.id, c])),
   );
   const csvHash = fingerprint(csv);
-  if (csvHash !== state.csvHash) await store.write('root', CSV, csv, { mime: 'text/csv' });
+  // This device's file, the day's copy and records.csv go up side by side.
+  await Promise.all([
+    upload
+      ? store.write('devices', `${state.deviceId}.json`, JSON.stringify(file), {
+          mime: 'application/json',
+        })
+      : null,
+    hasData(after.data) ? writeSnapshot(store, after.data, now) : null,
+    csvHash !== state.csvHash ? store.write('root', CSV, csv, { mime: 'text/csv' }) : null,
+  ]);
 
   const [filesNow, rootNow] = await Promise.all([store.list('devices'), store.list('root')]);
   const waiting = [

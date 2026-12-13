@@ -44,6 +44,8 @@ export const syncStatus = signal<SyncStatus>({ phase: 'off', email: null, lastSy
 export const firstSyncAsk = signal<{ deviceRecords: number; driveRecords: number } | null>(null);
 /** "Which version?" (plan N1-13): shown as soon as there is one. */
 export const syncConflicts = signal<Conflict[]>([]);
+/** Sign-in progress, for the button: Google's sign-in, then bringing in the data. */
+export const signInStage = signal<'idle' | 'google' | 'loading'>('idle');
 /** Records edited here that another device had deleted (plan N1-20). */
 export const lostEdits = signal(0);
 
@@ -78,11 +80,19 @@ let again = false;
 let pendingChoice: FirstChoice | undefined;
 /** True while sync writes to the database, so its own writes don't start another sync. */
 let writing = false;
+/** Waiting for the next sync's data to be in the database (sign-in). */
+let appliedWaiters: (() => void)[] = [];
+function dataApplied(): void {
+  const waiters = appliedWaiters;
+  appliedWaiters = [];
+  for (const done of waiters) done();
+}
 
 async function runOnce(): Promise<void> {
   if (!store) return;
   if (!online()) {
     setStatus({ phase: 'offline' });
+    dataApplied();
     return;
   }
   setStatus({ phase: 'syncing' });
@@ -91,7 +101,11 @@ async function runOnce(): Promise<void> {
   let outcome: SyncOutcome;
   try {
     writing = true;
-    outcome = await syncOnce(db, store, choice ? { choice } : {});
+    outcome = await syncOnce(
+      db,
+      store,
+      choice ? { choice, onApplied: dataApplied } : { onApplied: dataApplied },
+    );
   } catch (e) {
     if (e instanceof SignInNeeded) setStatus({ phase: 'signin' });
     else if (e instanceof SyncError) setStatus({ phase: 'update' });
@@ -100,6 +114,7 @@ async function runOnce(): Promise<void> {
     return;
   } finally {
     writing = false;
+    dataApplied();
   }
   const state = await readState(db);
   if (outcome.kind === 'ask') {
@@ -146,19 +161,31 @@ export async function syncNow(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Signs in and starts the first sync. Resolves as soon as Drive's data is in
+ * this device's database; the uploads carry on in the background.
+ */
 export async function signIn(): Promise<void> {
   if (!auth) return;
+  signInStage.value = 'google';
   try {
-    await auth.signIn();
-  } catch (e) {
-    if (e instanceof SignInCancelled) return;
-    throw e;
+    try {
+      await auth.signIn();
+    } catch (e) {
+      if (e instanceof SignInCancelled) return;
+      throw e;
+    }
+    signInStage.value = 'loading';
+    store = makeStore();
+    const email = await store.email();
+    await db.syncState.put({ key: 'email', value: email });
+    setStatus({ phase: 'idle', email });
+    const applied = new Promise<void>((resolve) => appliedWaiters.push(resolve));
+    void syncSoon();
+    await applied;
+  } finally {
+    signInStage.value = 'idle';
   }
-  store = makeStore();
-  const email = await store.email();
-  await db.syncState.put({ key: 'email', value: email });
-  setStatus({ phase: 'idle', email });
-  await syncSoon();
 }
 
 /** First sync: the person's choice (plan N1-3). */

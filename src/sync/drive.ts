@@ -25,7 +25,8 @@ const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'
  * drive.file permission the app only sees files it created.
  */
 export class DriveStore implements SyncStore {
-  private folders = new Map<Folder, string>();
+  /** Folder ids, as promises: two requests at once share one lookup and never make two folders. */
+  private folders = new Map<Folder, Promise<string>>();
   /** "folder/name" -> file id, from the last listing or write. */
   private known = new Map<string, string>();
 
@@ -79,16 +80,15 @@ export class DriveStore implements SyncStore {
     return ((await response.json()) as { id: string }).id;
   }
 
-  async folderId(folder: Folder): Promise<string> {
+  folderId(folder: Folder): Promise<string> {
     const cached = this.folders.get(folder);
     if (cached) return cached;
-    let id: string;
-    if (folder === 'root') {
-      id = await this.folderIn(ROOT_NAME, 'root');
-    } else {
-      id = await this.folderIn(folder, await this.folderId('root'));
-    }
+    const id =
+      folder === 'root'
+        ? this.folderIn(ROOT_NAME, 'root')
+        : this.folderId('root').then((root) => this.folderIn(folder, root));
     this.folders.set(folder, id);
+    id.catch(() => this.folders.delete(folder));
     return id;
   }
 

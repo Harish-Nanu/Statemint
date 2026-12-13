@@ -9,7 +9,7 @@ import { ACCOUNT_TYPES, type AccountType } from '../domain/types';
 import { navigate } from '../state/router';
 import { AppIcon } from '../ui/AppIcon';
 import { Icon } from '../ui/Icon';
-import { signIn, syncAvailable, syncStatus } from '../sync/service';
+import { signIn, signInStage, syncAvailable, syncStatus } from '../sync/service';
 import { GoogleMark } from './SyncScreens';
 
 function Steps({ step }: { step: 1 | 2 }) {
@@ -27,10 +27,11 @@ function Steps({ step }: { step: 1 | 2 }) {
  * in with Google to bring in the data from other devices (plan N1).
  */
 export function WelcomeScreen() {
-  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // While signing in, nothing else can be started (it would mix with the data coming in).
+  const stage = signInStage.value;
+  const busy = stage !== 'idle';
   const google = async () => {
-    setBusy(true);
     setFailed(false);
     try {
       await signIn();
@@ -44,8 +45,6 @@ export function WelcomeScreen() {
       }
     } catch {
       setFailed(true);
-    } finally {
-      setBusy(false);
     }
   };
   return (
@@ -65,6 +64,7 @@ export function WelcomeScreen() {
         <button
           type="button"
           class="btn btn--primary welcome__btn"
+          disabled={busy}
           onClick={() => navigate('/welcome/account')}
         >
           Start fresh
@@ -72,6 +72,7 @@ export function WelcomeScreen() {
         <button
           type="button"
           class="btn btn--outline welcome__btn"
+          disabled={busy}
           onClick={() => navigate('/settings/import')}
         >
           <Icon name="upload" size={18} />
@@ -84,8 +85,12 @@ export function WelcomeScreen() {
             disabled={busy}
             onClick={() => void google()}
           >
-            <GoogleMark />
-            Sign in with Google
+            {busy ? <span class="spinner" aria-hidden="true" /> : <GoogleMark />}
+            {stage === 'loading'
+              ? 'Bringing in your records…'
+              : busy
+                ? 'Signing in…'
+                : 'Sign in with Google'}
           </button>
         )}
         {failed && (
