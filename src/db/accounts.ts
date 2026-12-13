@@ -4,6 +4,7 @@ import { ACCOUNT_TYPES, type Account, type AccountType, type Paise } from '../do
 import { nowUtc } from '../domain/time';
 import type { StatemintDB } from './database';
 import { RuleError, invalid, notFound } from './errors';
+import { noteDeleted } from './deletions';
 import { newId } from './ids';
 
 export interface AccountInput {
@@ -103,12 +104,13 @@ export async function accountHasRecords(db: StatemintDB, id: string): Promise<bo
 
 /** Deletes an account that has no records. An account with records can only be archived. */
 export async function deleteAccount(db: StatemintDB, id: string): Promise<void> {
-  await db.transaction('rw', db.accounts, db.records, async () => {
+  await db.transaction('rw', db.accounts, db.records, db.deletions, async () => {
     if (!(await db.accounts.get(id))) throw notFound('Account', id);
     if (await accountHasRecords(db, id)) {
       throw new RuleError('ACCOUNT_HAS_RECORDS', 'This account has records; archive it instead');
     }
     await db.accounts.delete(id);
+    await noteDeleted(db, 'accounts', [id]);
   });
 }
 
@@ -124,7 +126,7 @@ export async function recalculateBalance(db: StatemintDB, id: string): Promise<P
       .equals(id)
       .toArray();
     const balance = computeBalance(account, records);
-    if (balance !== account.balance) await db.accounts.update(id, { balance, updatedAt: nowUtc() });
+    if (balance !== account.balance) await db.accounts.update(id, { balance });
     return balance;
   });
 }

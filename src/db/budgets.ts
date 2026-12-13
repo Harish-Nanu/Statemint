@@ -13,6 +13,7 @@ import type { Budget, MonthKey, Paise } from '../domain/types';
 import { addMonths, isMonthKey, monthKeyOfUtc, nowUtc, utcRangeOfMonth } from '../domain/time';
 import type { StatemintDB } from './database';
 import { invalid, notFound } from './errors';
+import { noteDeleted } from './deletions';
 import { newId } from './ids';
 import { getSettings } from './settings';
 
@@ -42,6 +43,7 @@ async function writePlan(
     put.push({ id: existing?.id ?? newId(), month, categoryId, limit, updatedAt });
   }
   await db.budgets.bulkDelete(removed);
+  await noteDeleted(db, 'budgets', removed);
   await db.budgets.bulkPut(put);
 }
 
@@ -53,7 +55,7 @@ async function change(
   scope: BudgetScope,
 ): Promise<void> {
   checkMonth(month);
-  await db.transaction('rw', db.budgets, db.categories, async () => {
+  await db.transaction('rw', db.budgets, db.categories, db.deletions, async () => {
     const category = await db.categories.get(categoryId);
     if (!category) throw notFound('Category', categoryId);
     if (category.kind !== 'expense') throw invalid('Budgets are for expense categories only');

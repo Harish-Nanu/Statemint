@@ -3,6 +3,7 @@ import type { Category, CategoryKind } from '../domain/types';
 import { nowUtc } from '../domain/time';
 import type { StatemintDB } from './database';
 import { RuleError, invalid, notFound } from './errors';
+import { noteDeleted } from './deletions';
 import { newId } from './ids';
 
 export interface CategoryInput {
@@ -145,13 +146,16 @@ export async function setCategoryInGrid(
  * A category with records can only be archived.
  */
 export async function deleteCategory(db: StatemintDB, id: string): Promise<void> {
-  await db.transaction('rw', db.categories, db.records, db.budgets, async () => {
+  await db.transaction('rw', db.categories, db.records, db.budgets, db.deletions, async () => {
     if (!(await db.categories.get(id))) throw notFound('Category', id);
     if (await categoryHasRecords(db, id)) {
       throw new RuleError('CATEGORY_HAS_RECORDS', 'This category has records; archive it instead');
     }
-    await db.budgets.where('categoryId').equals(id).delete();
+    const budgets = await db.budgets.where('categoryId').equals(id).primaryKeys();
+    await db.budgets.bulkDelete(budgets);
     await db.categories.delete(id);
+    await noteDeleted(db, 'budgets', budgets);
+    await noteDeleted(db, 'categories', [id]);
     await settleGrid(db);
   });
 }

@@ -1,7 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Account, Budget, Category, MoneyRecord, SettingRow } from '../domain/types';
+import type { Account, Budget, Category, Deletion, MoneyRecord, SettingRow } from '../domain/types';
 import { overflowIds } from '../domain/grid';
 import { defaultCategories } from './seed';
+
+/** One value of sync's state on this device, e.g. the device id or the signed-in account. */
+export interface SyncStateRow {
+  key: string;
+  value: unknown;
+}
 
 /**
  * Local database (IndexedDB). Each change to the schema adds a new
@@ -14,6 +20,9 @@ export class StatemintDB extends Dexie {
   records!: EntityTable<MoneyRecord, 'id'>;
   budgets!: EntityTable<Budget, 'id'>;
   settings!: EntityTable<SettingRow, 'key'>;
+  deletions!: EntityTable<Deletion, 'id'>;
+  /** Sync's own state on this device, never synced (plan N1). */
+  syncState!: EntityTable<SyncStateRow, 'key'>;
 
   constructor(name = 'statemint') {
     super(name);
@@ -46,6 +55,8 @@ export class StatemintDB extends Dexie {
         for (const id of overflowIds(active)) await table.update(id, { inGrid: false });
       }
     });
+    // v1.1 sync: a note of each delete for other devices, and sync's own state (plan N1-17).
+    this.version(4).stores({ deletions: 'id, deletedAt', syncState: 'key' });
     // Runs once, when the database is first created on a device.
     this.on('populate', (tx) => {
       void tx.table<Category, string>('categories').bulkAdd(defaultCategories());

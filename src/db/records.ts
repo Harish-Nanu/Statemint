@@ -4,6 +4,7 @@ import type { MoneyRecord, Paise, UtcIso } from '../domain/types';
 import { isUtcIso, nowUtc } from '../domain/time';
 import type { StatemintDB } from './database';
 import { invalid, notFound } from './errors';
+import { noteDeleted } from './deletions';
 import { newId } from './ids';
 
 interface RecordInputBase {
@@ -52,11 +53,12 @@ async function applyToBalances(
   before: MoneyRecord | undefined,
   after: MoneyRecord | undefined,
 ): Promise<void> {
-  const updatedAt = nowUtc();
+  // The balance follows from the records, so moving it is not an edit of the account:
+  // updatedAt stays, and sync doesn't see a change on both devices (plan N1-2).
   for (const [accountId, delta] of recordChangeEffect(before, after)) {
     const account = await db.accounts.get(accountId);
     if (!account) throw notFound('Account', accountId);
-    await db.accounts.update(accountId, { balance: account.balance + delta, updatedAt });
+    await db.accounts.update(accountId, { balance: account.balance + delta });
   }
 }
 
@@ -88,10 +90,11 @@ export async function updateRecord(
 
 /** Removes a record and reverses its effect on balances. Returns what was deleted. */
 export async function deleteRecord(db: StatemintDB, id: string): Promise<MoneyRecord> {
-  return db.transaction('rw', db.records, db.accounts, async () => {
+  return db.transaction('rw', db.records, db.accounts, db.deletions, async () => {
     const record = await db.records.get(id);
     if (!record) throw notFound('Record', id);
     await db.records.delete(id);
+    await noteDeleted(db, 'records', [id]);
     await applyToBalances(db, record, undefined);
     return record;
   });

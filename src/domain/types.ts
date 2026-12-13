@@ -92,6 +92,20 @@ export interface Budget {
   updatedAt: UtcIso;
 }
 
+/** The tables sync copies between devices (plan N1-4). */
+export const SYNCED_TABLES = ['accounts', 'categories', 'records', 'budgets'] as const;
+export type SyncedTable = (typeof SYNCED_TABLES)[number];
+
+/**
+ * A note that something was deleted, so other devices delete it too when they
+ * sync (plan N1-17). Dropped after 90 days or once every device has seen it.
+ */
+export interface Deletion {
+  id: string;
+  table: SyncedTable;
+  deletedAt: UtcIso;
+}
+
 /** What "Save and add another" can carry over to the next record (plan M3-21). */
 export const KEEPABLE_FIELDS = ['date', 'time', 'type', 'category', 'amount'] as const;
 export type KeepableField = (typeof KEEPABLE_FIELDS)[number];
