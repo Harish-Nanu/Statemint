@@ -21,7 +21,10 @@ export interface GoogleAuth {
   signIn(): Promise<void>;
   /** An access token for Drive; `fresh` after Drive refused the last one. */
   token(fresh: boolean): Promise<string>;
-  /** Gives up Statemint's access to Drive. */
+  /**
+   * Forgets the sign-in on this device only. Access isn't revoked with Google:
+   * that would sign every other device out too (plan N1-8).
+   */
   signOut(): Promise<void>;
   /** Opens a web page in the browser (the Drive folder). */
   open(url: string): Promise<void>;
@@ -98,12 +101,8 @@ function desktopAuth(db: StatemintDB): GoogleAuth {
       }
     },
     async signOut() {
-      const refresh = (await db.syncState.get('refreshToken'))?.value;
       cached = null;
       await db.syncState.delete('refreshToken');
-      if (typeof refresh === 'string') {
-        await invoke('google_revoke', { token: refresh }).catch(() => undefined);
-      }
     },
     async open(url) {
       const { openUrl } = await import('@tauri-apps/plugin-opener');
@@ -116,7 +115,6 @@ function desktopAuth(db: StatemintDB): GoogleAuth {
 interface GoogleDrivePlugin {
   authorize(options: { interactive: boolean }): Promise<{ accessToken: string }>;
   clearToken(options: { token: string }): Promise<void>;
-  signOut(options: { token: string }): Promise<void>;
   openUrl(options: { url: string }): Promise<void>;
 }
 
@@ -150,9 +148,9 @@ function androidAuth(): GoogleAuth {
       return authorize(false);
     },
     async signOut() {
-      const token = cached?.token ?? (await authorize(false).catch(() => null));
+      const token = cached?.token;
       cached = null;
-      if (token) await plugin.signOut({ token });
+      if (token) await plugin.clearToken({ token }).catch(() => undefined);
     },
     async open(url) {
       await plugin.openUrl({ url });

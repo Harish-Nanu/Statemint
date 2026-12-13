@@ -142,7 +142,7 @@ pub async fn google_authorize(
     let port = listener.local_addr().map_err(|e| e.to_string())?.port();
     let redirect_uri = format!("http://127.0.0.1:{port}");
     let url = format!(
-        "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope={}&code_challenge={}&code_challenge_method=S256&state={}&access_type=offline&prompt=consent",
+        "https://accounts.google.com/o/oauth2/v2/auth?client_id={}&redirect_uri={}&response_type=code&scope={}&code_challenge={}&code_challenge_method=S256&state={}&access_type=offline&prompt=select_account%20consent",
         encode(client_id),
         encode(&redirect_uri),
         encode(SCOPE),
@@ -177,15 +177,4 @@ pub async fn google_token(params: HashMap<String, String>) -> Result<String, Str
     })
     .await
     .map_err(|e| e.to_string())?
-}
-
-/// Gives up Statemint's access (sign out).
-#[tauri::command]
-pub async fn google_revoke(token: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let _ = ureq::post("https://oauth2.googleapis.com/revoke")
-            .send_form(&[("token", token.as_str())]);
-    })
-    .await
-    .map_err(|e| e.to_string())
 }

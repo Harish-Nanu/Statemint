@@ -18,11 +18,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.common.api.Scope;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 /**
@@ -108,37 +103,6 @@ public class GoogleDrivePlugin extends Plugin {
                 if (token != null) GoogleAuthUtil.clearToken(getContext(), token);
             } catch (Exception ignored) {
                 // Nothing cached: nothing to clear.
-            }
-            call.resolve();
-        }).start();
-    }
-
-    /** Sign out: gives up Statemint's access to Drive, so the next sign-in asks again. */
-    @PluginMethod
-    public void signOut(PluginCall call) {
-        String token = call.getString("token");
-        new Thread(() -> {
-            if (token != null) {
-                try {
-                    HttpURLConnection connection = (HttpURLConnection) new URL("https://oauth2.googleapis.com/revoke").openConnection();
-                    connection.setRequestMethod("POST");
-                    connection.setDoOutput(true);
-                    connection.setConnectTimeout(10000);
-                    connection.setReadTimeout(10000);
-                    connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-                    try (OutputStream out = connection.getOutputStream()) {
-                        out.write(("token=" + URLEncoder.encode(token, "UTF-8")).getBytes(StandardCharsets.UTF_8));
-                    }
-                    connection.getResponseCode();
-                    connection.disconnect();
-                } catch (Exception ignored) {
-                    // Offline: the grant stays with Google, but this device forgets it.
-                }
-                try {
-                    GoogleAuthUtil.clearToken(getContext(), token);
-                } catch (Exception ignored) {
-                    // Nothing cached.
-                }
             }
             call.resolve();
         }).start();

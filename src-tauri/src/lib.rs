@@ -10,8 +10,7 @@ pub fn run() {
     .plugin(tauri_plugin_opener::init())
     .invoke_handler(tauri::generate_handler![
       google::google_authorize,
-      google::google_token,
-      google::google_revoke
+      google::google_token
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {
