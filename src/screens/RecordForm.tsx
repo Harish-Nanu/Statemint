@@ -20,6 +20,7 @@ import type {
 import { showAfterSave } from '../state/focus';
 import { navigate } from '../state/router';
 import { useLiveQuery } from '../state/live';
+import { syncBeforeEdit, syncStatus } from '../sync/service';
 import { Icon } from '../ui/Icon';
 import { Amount, Balance } from '../ui/Money';
 import { Segmented } from '../ui/Pickers';
@@ -290,6 +291,11 @@ export function RecordForm(props: RecordFormProps) {
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Sync first, so a record deleted on another device isn't edited (plan N1-18).
+  useEffect(() => {
+    if (recordId) void syncBeforeEdit();
+  }, [recordId]);
+
   useEffect(() => {
     if (!data || draft) return;
     if (recordId) {
@@ -303,11 +309,20 @@ export function RecordForm(props: RecordFormProps) {
 
   if (!data) return <div class="page" />;
   if (recordId && data.record === null) {
+    const synced = syncStatus.value.phase !== 'off';
     return (
       <div class="page">
-        <p class="note-italic">This record no longer exists.</p>
+        <header class="form-header">
+          <button type="button" class="icon-btn" aria-label="Back" onClick={back}>
+            <Icon name="chevronLeft" size={22} />
+          </button>
+          <h1 class="form-header__title">Edit record</h1>
+        </header>
+        <p class="note-italic">
+          {synced ? 'This record was deleted on another device.' : 'This record no longer exists.'}
+        </p>
         <button type="button" class="btn btn--outline" onClick={back}>
-          Back
+          {backTo === '/home' ? 'Back to Home' : 'Back'}
         </button>
       </div>
     );

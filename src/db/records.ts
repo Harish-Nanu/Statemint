@@ -94,7 +94,7 @@ export async function deleteRecord(db: StatemintDB, id: string): Promise<MoneyRe
     const record = await db.records.get(id);
     if (!record) throw notFound('Record', id);
     await db.records.delete(id);
-    await noteDeleted(db, 'records', [id]);
+    await noteDeleted(db, 'records', [id], record.updatedAt);
     await applyToBalances(db, record, undefined);
     return record;
   });

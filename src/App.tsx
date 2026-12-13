@@ -24,6 +24,7 @@ import { RecordForm } from './screens/RecordForm';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { FirstAccountScreen, WelcomeScreen } from './screens/WelcomeScreen';
 import { HelpScreen } from './screens/HelpScreen';
+import { RestoreScreen, SyncPopups } from './screens/SyncScreens';
 import { EmptyPane } from './screens/common';
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -66,7 +67,7 @@ function TwoPane({
  *   /budgets, /budgets/c/:category, /budgets/c/:category/r/:record,
  *   /budgets/c/:category/new[/:day]
  *   /settings, /settings/categories[/:id], /settings/add-another,
- *   /settings/import, /settings/export, /settings/help[/questions]
+ *   /settings/import, /settings/export, /settings/help[/questions], /settings/restore
  *   /welcome, /welcome/account (first run only)
  */
 
@@ -188,6 +189,8 @@ export function App() {
   } else if (tab === 'settings' && second === 'export') {
     content = <ExportScreen />;
     isForm = true;
+  } else if (tab === 'settings' && second === 'restore') {
+    content = <RestoreScreen />;
   } else if (tab === 'settings' && second === 'help') {
     content = <HelpScreen key={path} start={third === 'questions' ? 'questions' : 'how'} />;
   } else if (tab === 'settings') {
@@ -285,6 +288,7 @@ export function App() {
       <main class="shell__main" ref={main}>
         {content}
       </main>
+      <SyncPopups />
     </div>
   );
 }

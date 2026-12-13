@@ -38,6 +38,8 @@ export interface SyncState {
   seen: Record<string, string>;
   /** Clashes waiting for "Which version?" (plan N1-13). */
   waiting: Conflict[];
+  /** Other devices' files as last merged: deviceId -> their syncedAt. */
+  merged: Record<string, UtcIso>;
 }
 
 const STATE_DEFAULTS: Omit<SyncState, 'deviceId'> = {
@@ -48,6 +50,7 @@ const STATE_DEFAULTS: Omit<SyncState, 'deviceId'> = {
   csvHash: null,
   seen: {},
   waiting: [],
+  merged: {},
 };
 
 export async function readState(db: StatemintDB): Promise<SyncState> {
@@ -144,10 +147,11 @@ async function applyMerged(
       if (changedSettings.length > 0) await db.settings.bulkPut(changedSettings);
 
       const kept = new Set(after.deletions.map((d) => d.id));
-      await db.deletions.bulkDelete(
-        before.deletions.filter((d) => !kept.has(d.id)).map((d) => d.id),
-      );
-      await db.deletions.bulkPut(after.deletions);
+      const had = new Set(before.deletions.map((d) => d.id));
+      const dropped = before.deletions.filter((d) => !kept.has(d.id)).map((d) => d.id);
+      const added = after.deletions.filter((d) => !had.has(d.id));
+      if (dropped.length > 0) await db.deletions.bulkDelete(dropped);
+      if (added.length > 0) await db.deletions.bulkPut(added);
 
       const [accounts, records] = await Promise.all([db.accounts.toArray(), db.records.toArray()]);
       for (const account of accounts) {
@@ -234,6 +238,11 @@ function seenOf(files: StoredFile[], root: StoredFile[], deviceId: string) {
   const base = root.find((f) => f.name === BASE);
   if (base) seen[BASE] = base.modifiedTime;
   return seen;
+}
+
+/** True when this device has changes it hasn't uploaded yet. */
+export async function localChanged(db: StatemintDB, state: SyncState): Promise<boolean> {
+  return fingerprint(stableJson(await readLocal(db))) !== state.uploadedHash;
 }
 
 /** True when another device wrote since this one last synced (the 30-second check, N1-21). */
@@ -359,6 +368,7 @@ export async function syncOnce(
       base: await readBase(store, root, state.appliedBaseAt),
       now: nowIso,
       waiting: new Set(state.waiting.map((c) => c.local.id)),
+      seen: state.merged,
     });
   }
 
@@ -369,7 +379,9 @@ export async function syncOnce(
   const hash = fingerprint(stableJson(after));
   const stale =
     !state.uploadedAt || Date.parse(state.uploadedAt) < now.getTime() - 24 * 60 * 60 * 1000;
-  if (hash !== state.uploadedHash || stale) {
+  const missing = !files.some((f) => f.name === `${state.deviceId}.json`);
+  const upload = hash !== state.uploadedHash || stale || missing;
+  if (upload) {
     const file: DeviceFile = {
       format: SYNC_FORMAT,
       deviceId: state.deviceId,
@@ -399,9 +411,10 @@ export async function syncOnce(
     lastSyncAt: nowIso,
     appliedBaseAt: merged.appliedBaseAt,
     uploadedHash: hash,
-    uploadedAt: hash !== state.uploadedHash || stale ? nowIso : state.uploadedAt,
+    uploadedAt: upload ? nowIso : state.uploadedAt,
     csvHash,
     seen: seenOf(filesNow, rootNow, state.deviceId),
+    merged: Object.fromEntries(remotes.map((r) => [r.deviceId, r.syncedAt])),
     waiting,
   });
   return { kind: 'synced', conflicts: merged.conflicts, editedButDeleted: merged.editedButDeleted };

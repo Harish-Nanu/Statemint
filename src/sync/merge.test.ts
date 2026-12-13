@@ -110,6 +110,39 @@ describe('mergeAll', () => {
     expect(result.data.records[0]?.amount).toBe(450);
   });
 
+  it('asks even when the other edit was made before this device’s last sync but not yet sent', () => {
+    const result = merge({
+      lastSyncAt: new Date(Date.parse(T(10)) + 50_000).toISOString(),
+      local: data({ records: [expense('r1', { amount: 540, updatedAt: T(11) })] }),
+      remotes: [
+        device(
+          'b',
+          data({
+            records: [
+              expense('r1', {
+                amount: 450,
+                updatedAt: new Date(Date.parse(T(10)) + 40_000).toISOString(),
+              }),
+            ],
+          }),
+        ),
+      ],
+      seen: { b: T(8) },
+    });
+    expect(result.conflicts).toHaveLength(1);
+  });
+
+  it('does not ask about a version of the other device’s that was already seen here', () => {
+    const result = merge({
+      lastSyncAt: T(10),
+      local: data({ records: [expense('r1', { amount: 540, updatedAt: T(11) })] }),
+      remotes: [device('b', data({ records: [expense('r1', { amount: 450, updatedAt: T(9) })] }))],
+      seen: { b: T(9) },
+    });
+    expect(result.conflicts).toEqual([]);
+    expect(result.data.records[0]?.amount).toBe(540);
+  });
+
   it('does not ask when the edits are a minute or more apart', () => {
     const result = merge({
       local: data({ records: [expense('r1', { amount: 450, updatedAt: T(10) })] }),
@@ -150,6 +183,29 @@ describe('mergeAll', () => {
     expect(result.data.records.map((r) => r.id)).toEqual(['r2']);
     expect(result.editedButDeleted).toBe(1);
     expect(result.deletions.map((d) => d.id)).toEqual(['r1']);
+  });
+
+  it('tells about an edit already sent that the deleting device hadn’t seen', () => {
+    const result = merge({
+      lastSyncAt: T(12),
+      local: data({ records: [expense('r1', { updatedAt: T(9) })] }),
+      remotes: [
+        device('b', data(), [{ id: 'r1', table: 'records', deletedAt: T(10), version: T(1) }]),
+      ],
+    });
+    expect(result.data.records).toEqual([]);
+    expect(result.editedButDeleted).toBe(1);
+  });
+
+  it('says nothing when the deleting device had seen the edit', () => {
+    const result = merge({
+      lastSyncAt: T(5),
+      local: data({ records: [expense('r1', { updatedAt: T(9) })] }),
+      remotes: [
+        device('b', data(), [{ id: 'r1', table: 'records', deletedAt: T(10), version: T(9) }]),
+      ],
+    });
+    expect(result.editedButDeleted).toBe(0);
   });
 
   it('a device that still has a deleted item cannot bring it back', () => {

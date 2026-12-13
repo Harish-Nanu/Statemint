@@ -8,6 +8,8 @@ import { Sheet } from '../ui/Sheet';
 import { useLiveQuery } from '../state/live';
 import { Icon } from '../ui/Icon';
 import { TitleRow } from './common';
+import { SyncSection } from './SyncScreens';
+import { syncAvailable } from '../sync/service';
 
 const THEMES: { value: ThemeChoice; label: string; caption: string }[] = [
   { value: 'system', label: 'System', caption: 'Follows your phone or Windows setting' },
@@ -174,6 +176,12 @@ export function SettingsScreen() {
   return (
     <div class="page">
       <TitleRow title="Settings" />
+      {syncAvailable && (
+        <>
+          <h2 class="section-head eyebrow">Sync</h2>
+          <SyncSection />
+        </>
+      )}
       <h2 class="section-head eyebrow">Records</h2>
       <Row
         icon="tag"
@@ -241,9 +249,6 @@ export function SettingsScreen() {
       <Row icon="trash" label="Erase all data" danger onClick={() => setSheet('erase')} />
       <h2 class="section-head eyebrow">About</h2>
       <Row icon="info" label="Version" value={__APP_VERSION__} />
-      <p class="note-italic about-note">
-        Your data stays on this device. Google Drive sync arrives in v1.1.0.
-      </p>
       {sheet === 'theme' && <ThemeSheet value={theme} onClose={() => setSheet(null)} />}
       {sheet === 'erase' && <EraseSheet onClose={() => setSheet(null)} />}
     </div>

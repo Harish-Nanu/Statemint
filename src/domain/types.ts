@@ -104,6 +104,8 @@ export interface Deletion {
   id: string;
   table: SyncedTable;
   deletedAt: UtcIso;
+  /** A deleted record's updatedAt: a later edit elsewhere wasn't seen here (plan N1-20). */
+  version?: UtcIso;
 }
 
 /** What "Save and add another" can carry over to the next record (plan M3-21). */

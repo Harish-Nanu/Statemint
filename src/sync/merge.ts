@@ -32,6 +32,11 @@ export interface MergeInput {
   now: UtcIso;
   /** Items waiting for "Which version?": this device's version stays until one is picked. */
   waiting?: ReadonlySet<string>;
+  /**
+   * For each other device, the syncedAt of its file when this device last merged
+   * it: anything in that file then has been seen here already.
+   */
+  seen?: Readonly<Record<string, UtcIso>>;
 }
 
 export interface MergeResult {
@@ -67,12 +72,22 @@ function later<T extends { updatedAt: UtcIso }>(a: T, b: T): T {
   return content(a) >= content(b) ? a : b;
 }
 
-function sameTime(a: SyncedItem, b: SyncedItem, lastSyncAt: UtcIso | null): boolean {
+/**
+ * `mine` was changed here since the last sync, `theirs` is new to this device
+ * (it came after the other device's file was last read), and the two are less
+ * than a minute apart (plan N1-5).
+ */
+function sameTime(
+  mine: SyncedItem,
+  theirs: SyncedItem,
+  lastSyncAt: UtcIso | null,
+  seenUntil: UtcIso | undefined,
+): boolean {
   return (
     lastSyncAt !== null &&
-    a.updatedAt > lastSyncAt &&
-    b.updatedAt > lastSyncAt &&
-    Math.abs(Date.parse(a.updatedAt) - Date.parse(b.updatedAt)) < SAME_TIME_MS
+    mine.updatedAt > lastSyncAt &&
+    (seenUntil === undefined || theirs.updatedAt > seenUntil) &&
+    Math.abs(Date.parse(mine.updatedAt) - Date.parse(theirs.updatedAt)) < SAME_TIME_MS
   );
 }
 
@@ -160,7 +175,7 @@ export function mergeAll(input: MergeInput): MergeResult {
         const mine = own.get(item.id);
         const clash = mine !== undefined && had === mine && content(mine) !== content(item);
         if (clash && input.waiting?.has(item.id)) continue;
-        if (clash && sameTime(mine, item, lastSyncAt)) {
+        if (clash && sameTime(mine, item, lastSyncAt, input.seen?.[remote.deviceId])) {
           conflicts.set(item.id, { table, local: mine, remote: item });
           continue;
         }
@@ -173,12 +188,13 @@ export function mergeAll(input: MergeInput): MergeResult {
   // Deletes. Records go first: an account or category a remaining record still
   // uses stays, so no record is left pointing at nothing.
   const records = merged.records.filter((r) => !deletions.has(r.id));
+  // Edited here, and the device that deleted it hadn't seen that edit.
   let editedButDeleted = 0;
   if (lastSyncAt !== null) {
     for (const r of local.records) {
-      if (deletions.has(r.id) && !deletedHere.has(r.id) && r.updatedAt > lastSyncAt) {
-        editedButDeleted += 1;
-      }
+      const d = deletions.get(r.id);
+      if (!d || deletedHere.has(r.id)) continue;
+      if (r.updatedAt > (d.version ?? lastSyncAt)) editedButDeleted += 1;
     }
   }
   const used = new Set<string>();

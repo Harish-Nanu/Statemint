@@ -23,7 +23,11 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      # Google sign-in for Drive sync is built into the app (src-tauri/src/google.rs).
       - run: npx tauri build
+        env:
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
       - uses: actions/upload-artifact@v7
         with:
           name: statemint-windows

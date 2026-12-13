@@ -73,6 +73,13 @@ export const UI_ICONS = {
   file: 'M6 2h9l5 5v15H6z M14 2v6h6 M9 13h6 M9 17h6',
   warning: 'M12 3l10 18H2z M12 10v5 M12 18h.01',
   share: 'M12 3v13 M7 8l5-5 5 5 M5 12v8h14v-8',
+  cloud: 'M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5z',
+  sync: 'M20 11a8 8 0 0 0-14.5-4.5L4 8 M4 4v4h4 M4 13a8 8 0 0 0 14.5 4.5L20 16 M20 20v-4h-4',
+  history: 'M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  signOut: 'M15 4h4v16h-4 M10 8l-4 4 4 4 M6 12h10',
+  offline:
+    'M2 2l20 20 M8.5 16.5a5 5 0 0 1 7 0 M5 12.9a10 10 0 0 1 4.3-2.6 M19 12.9a10 10 0 0 0-2-1.5 M2 8.8a15 15 0 0 1 4.2-2.7 M22 8.8a15 15 0 0 0-10-3.8 M12 20h.01',
 } as const;
 
 export type AccountIconName = keyof typeof ACCOUNT_ICONS;

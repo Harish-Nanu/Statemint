@@ -30,7 +30,7 @@ const STEPS: { title: string; text: string }[] = [
 const QUESTIONS: { q: string; a: string }[] = [
   {
     q: 'Where is my data kept?',
-    a: 'Only on this device. Nothing is sent anywhere. Google Drive sync arrives in v1.1.0; until then, export a CSV now and then as a backup.',
+    a: 'On this device. With sync on (Settings › Sync), also in a Statemint folder in your own Google Drive, so your other devices have it too. Nothing goes anywhere else.',
   },
   {
     q: 'How do I move money between my accounts?',

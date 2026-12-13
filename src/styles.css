@@ -274,12 +274,6 @@ a {
   margin: 32px 0 0;
 }
 
-.about-note {
-  margin: 16px 0 0;
-  font-size: 15px;
-  line-height: 1.5;
-}
-
 .back-link {
   display: inline-flex;
   align-items: center;
@@ -2776,4 +2770,209 @@ button.row:active,
   .record-flash {
     animation: none;
   }
+}
+
+/* ---------- Sync (plan N1) ---------- */
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.sync-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+.sync-card__lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sync-google {
+  gap: 10px;
+}
+
+.sync-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.sync-account__avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--accent);
+  color: var(--on-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+.sync-account__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-account .row__text {
+  min-width: 0;
+}
+
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sync-status--ok {
+  color: var(--pos);
+}
+
+.sync-status--warn {
+  color: var(--transfer);
+}
+
+.sync-now {
+  flex: none;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.sync-offline {
+  align-self: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background: var(--selected);
+  color: var(--transfer);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sync-center {
+  text-align: center;
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.choice .radio {
+  margin-top: 2px;
+}
+
+.choice--on {
+  border-color: var(--ink);
+  background: var(--selected);
+}
+
+.versions {
+  display: flex;
+  gap: 10px;
+}
+
+.version {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.version--on {
+  border-color: var(--ink);
+  background: var(--selected);
+}
+
+.version__who {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.version__field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hair);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.version__changed {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--tabbar-h) + 16px + var(--safe-bottom));
+  z-index: 40;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.toast span {
+  flex: 1;
+}
+
+.toast__action {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sync-card__lead .row__name {
+  white-space: normal;
+  overflow: visible;
 }

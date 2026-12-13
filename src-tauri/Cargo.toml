@@ -25,3 +25,6 @@ tauri = { version = "2.13.0" }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
+tauri-plugin-opener = "2"
+# Google sign-in: swaps the sign-in code for tokens (src/google.rs).
+ureq = "2"
