@@ -28,7 +28,7 @@ import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
 
 /** Google's "G", for the sign-in button. */
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
       <path

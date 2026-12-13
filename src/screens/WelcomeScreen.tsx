@@ -9,6 +9,8 @@ import { ACCOUNT_TYPES, type AccountType } from '../domain/types';
 import { navigate } from '../state/router';
 import { AppIcon } from '../ui/AppIcon';
 import { Icon } from '../ui/Icon';
+import { signIn, syncAvailable, syncStatus } from '../sync/service';
+import { GoogleMark } from './SyncScreens';
 
 function Steps({ step }: { step: 1 | 2 }) {
   return (
@@ -20,8 +22,32 @@ function Steps({ step }: { step: 1 | 2 }) {
   );
 }
 
-/** First run, step 1 (plan M6-1, M6-2): start fresh, or import a CSV file. */
+/**
+ * First run, step 1 (plan M6-1, M6-2): start fresh, import a CSV file, or sign
+ * in with Google to bring in the data from other devices (plan N1).
+ */
 export function WelcomeScreen() {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const google = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await signIn();
+      if (syncStatus.value.phase === 'off') return; // Closed Google's sign-in.
+      if ((await db.accounts.count()) > 0) {
+        await setSetting(db, 'welcomeDone', true);
+        navigate('/home');
+      } else {
+        // Nothing on Drive yet: carry on with a first account.
+        navigate('/welcome/account');
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <div class="welcome">
       <Steps step={1} />
@@ -29,8 +55,10 @@ export function WelcomeScreen() {
         <AppIcon size={64} />
         <h1 class="welcome__title">Welcome to Statemint</h1>
         <p class="welcome__text">
-          Track what comes in, what goes out and what is left, account by account. Everything stays
-          on this device.
+          Track what comes in, what goes out and what is left, account by account.
+          {syncAvailable
+            ? ' Everything stays on your devices.'
+            : ' Everything stays on this device.'}
         </p>
       </div>
       <div class="welcome__actions">
@@ -49,6 +77,22 @@ export function WelcomeScreen() {
           <Icon name="upload" size={18} />
           Import from CSV
         </button>
+        {syncAvailable && (
+          <button
+            type="button"
+            class="btn btn--outline welcome__btn"
+            disabled={busy}
+            onClick={() => void google()}
+          >
+            <GoogleMark />
+            Sign in with Google
+          </button>
+        )}
+        {failed && (
+          <p class="error" role="alert">
+            Couldn’t sign in. Check the connection and try again.
+          </p>
+        )}
       </div>
     </div>
   );
